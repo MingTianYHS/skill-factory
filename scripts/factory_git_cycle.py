@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 from common import sha256_tree, iter_skill_files, utc_now, write_json, append_jsonl, safe_component
 from git_ops import (
     GitError, discover_repo, get_status, require_clean, run_git,
-    create_worktree, merge_ff, revert_commit, same_repository,
+    create_worktree, merge_ff, revert_commit, same_repository, reject_ignored_paths,
 )
 
 
@@ -178,6 +178,8 @@ def _stage_candidate_source(worktree: Path) -> list[str]:
     ]
     tracked_raw = run_git(worktree, ["ls-files", "-z"]).stdout
     tracked_files = [path for path in tracked_raw.split("\0") if path]
+    untracked_source = sorted(set(source_files) - set(tracked_files))
+    reject_ignored_paths(worktree, untracked_source)
     paths = sorted(set(path for path in source_files + tracked_files if not _is_runtime_path(path)))
     if paths:
         run_git(worktree, ["add", "-A", "--", *paths])
