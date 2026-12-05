@@ -42,10 +42,15 @@ class FactoryGitCycleTests(unittest.TestCase):
             feedback = workspace / "feedback" / "after-release.json"
             feedback.parent.mkdir(parents=True)
             feedback.write_text('{"new":"feedback"}', encoding="utf-8")
+            later_work = root / "later-user-work.txt"
+            later_work.write_text("keep this later change\n", encoding="utf-8")
+            run_git(root, ["add", "later-user-work.txt"])
+            run_git(root, ["commit", "-m", "later unrelated user work"])
             rolled = rollback(release_id=release["release_id"], workspace=workspace, reason="test rollback")
             self.assertEqual(rolled["status"], "reverted")
             self.assertEqual((root / "README.md").read_text(encoding="utf-8"), "base\n")
             self.assertTrue(feedback.is_file())
+            self.assertEqual(later_work.read_text(encoding="utf-8"), "keep this later change\n")
             self.assertTrue(rolled.get("revert_commit"))
             cleanup(candidate_id="PROP-1", workspace=workspace)
 
