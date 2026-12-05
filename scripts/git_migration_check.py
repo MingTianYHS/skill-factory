@@ -4,12 +4,14 @@ import argparse
 import json
 from pathlib import Path
 
-from common import sha256_tree, utc_now, iter_skill_files
+from common import sha256_tree, utc_now, iter_skill_files, has_symlink_component
 from git_ops import GitError, discover_repo, get_status
 
 
 def inspect_skill(path: Path, scope: str) -> dict:
-    path = path.expanduser().resolve()
+    raw_path = path.expanduser()
+    path_has_symlink = has_symlink_component(raw_path)
+    path = raw_path.resolve()
     item = {
         "path": str(path), "scope": scope, "name": path.name,
         "status": "blocked", "recommended_repository_type": None,
@@ -17,7 +19,7 @@ def inspect_skill(path: Path, scope: str) -> dict:
         "working_tree_clean": None, "content_hash": None,
         "checks": [], "warnings": [],
     }
-    if path.is_symlink() or not path.is_dir() or not (path / "SKILL.md").is_file():
+    if path_has_symlink or not path.is_dir() or not (path / "SKILL.md").is_file():
         item["checks"].append({"name": "skill_root", "passed": False, "detail": "Expected a real directory containing SKILL.md"})
         return item
     item["checks"].append({"name": "skill_root", "passed": True})
