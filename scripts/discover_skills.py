@@ -11,18 +11,15 @@ ROOT=Path(__file__).resolve().parent.parent
 def repository_metadata(path, scope, name):
     try:
         from git_ops import discover_repo, get_status
-        from git_ops import GitError
         info = discover_repo(path)
         status = get_status(info.root)
-        if name.casefold() == "skill-factory":
-            repo_type = "factory_repo"
-        elif scope == "user" and info.root == Path(path).resolve():
-            repo_type = "user_skill_repo"
-        elif scope == "project":
+        relative = Path(path).resolve().relative_to(info.root).as_posix()
+        if info.root == Path(path).resolve():
+            repo_type = "factory_repo" if name.casefold() == "skill-factory" else "user_skill_repo" if scope == "user" else "nested_skill_repo_violation"
+        elif scope == "project" and relative.startswith(".agents/skills/"):
             repo_type = "project_parent_repo"
         else:
-            repo_type = "unmanaged_skill"
-        relative = Path(path).resolve().relative_to(info.root).as_posix()
+            repo_type = "parent_managed_repo"
         return str(info.root), repo_type, status.head, relative
     except Exception:
         return None, "unmanaged_skill", None, None
@@ -58,7 +55,7 @@ def inspect(path,root,provider):
         files=[path.name]; digest=sha256_file(skill_file)
     scope = "user" if provider.startswith("user-") else "project" if provider.startswith("project-") else "custom"
     source_path = path.resolve()
-    asset_seed = f"{scope}\\0{str(source_path).casefold()}".encode("utf-8")
+    asset_seed = f"{scope}{chr(0)}{str(source_path).casefold()}".encode("utf-8")
     asset_id = "asset-" + hashlib.sha256(asset_seed).hexdigest()[:20]
     repo_root, repo_type, repo_head, relative_path = repository_metadata(package, scope, name)
     return {"asset_id":asset_id,"skill_id":safe_id(name),"name":name,"description":meta.get("description",""),
