@@ -42,7 +42,7 @@ def main():
         if source.name != "SKILL.md": raise SystemExit("Single-file source must be SKILL.md")
         files = [source]
     elif (source / "SKILL.md").is_file():
-        files = list(iter_skill_files(source))
+        files = list(iter_skill_files(source, exclude_runtime_data=(a.skill_id == "skill-factory")))
     else: raise SystemExit("Source must be a Skill directory or SKILL.md")
     total_size = 0
     for p in files:
@@ -59,7 +59,7 @@ def main():
             for p in files:
                 if p.is_file():
                     dest = content / p.relative_to(source); dest.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(p, dest)
-        digest = sha256_tree(content)
+        digest = sha256_tree(content, exclude_runtime_data=(a.skill_id == "skill-factory"))
         version = {"schema_version": "2.0", "skill_id": a.skill_id, "version_id": version_id,
                    "source_path": str(source), "content_hash": digest, "created_at": utc_now(),
                    "files": sorted(p.relative_to(content).as_posix() for p in content.rglob("*") if p.is_file())}
