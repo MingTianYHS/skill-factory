@@ -180,13 +180,13 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
             candidate_paths.append(item_relative if relative == "." else f"{relative}/{item_relative}")
             parts = PurePosixPath(item_relative).parts
             name = item.name
-            if name in {".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}:
+            if name in {".env", "id_rsa", "id_ed25519", "known_hosts", "authorized_keys", "credentials.json", "secrets.json"}:
                 raise GitError(f"Sensitive candidate file is not allowed in a Git release: {item_relative}")
             if name.endswith((".pem", ".key", ".p12", ".pfx", ".token")):
                 raise GitError(f"Sensitive candidate file is not allowed in a Git release: {item_relative}")
             if name.startswith(".env.") and name != ".env.example":
                 raise GitError(f"Environment secret file is not allowed in a Git release: {item_relative}")
-            if any(part in {"secrets", "credentials"} for part in parts):
+            if any(part in {"secrets", "credentials", ".ssh"} for part in parts):
                 raise GitError(f"Sensitive candidate directory is not allowed in a Git release: {item_relative}")
         # Check the baseline ignore rules before candidate replacement can remove
         # or modify the repository's .gitignore files.
