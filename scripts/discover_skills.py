@@ -45,8 +45,9 @@ def inspect(path,root,provider):
     files=[]
     if kind=="directory":
         try:
-            files=[p.relative_to(package).as_posix() for p in iter_skill_files(package)]
-            digest=sha256_tree(package)
+            exclude_runtime = safe_id(name) == "skill-factory"
+            files=[p.relative_to(package).as_posix() for p in iter_skill_files(package, exclude_runtime_data=exclude_runtime)]
+            digest=sha256_tree(package, exclude_runtime_data=exclude_runtime)
         except ValueError as exc:
             files=[]
             digest=None
