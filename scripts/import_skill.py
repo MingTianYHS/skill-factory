@@ -2,7 +2,7 @@
 """Copy a Skill into an immutable managed baseline; never edits the source."""
 import argparse,json,shutil
 from pathlib import Path
-from common import sha256_tree,safe_id,utc_now,write_json,is_within,has_symlink_component,iter_skill_files
+from common import sha256_tree,safe_id,utc_now,write_json,is_within,has_symlink_component,iter_skill_files,sensitive_skill_files
 
 ROOT=Path(__file__).resolve().parent.parent
 def main():
@@ -23,6 +23,9 @@ def main():
     elif src.is_dir() and (src/"SKILL.md").is_file():
         name=a.skill_id or src.name
         sid=safe_id(name)
+        sensitive = sensitive_skill_files(src)
+        if sensitive:
+            raise SystemExit("Refusing to import credential-like Skill paths:\n" + "\n".join(sensitive))
         source_files=list(iter_skill_files(src, exclude_runtime_data=(sid == "skill-factory")))
     else: raise SystemExit("Expected a Skill directory containing SKILL.md or a SKILL.md file")
     total=0
