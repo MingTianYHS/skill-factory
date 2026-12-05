@@ -26,6 +26,19 @@ class TreeHashTests(unittest.TestCase):
         (git / "config").write_text("metadata", encoding="utf-8")
         self.assertEqual(before, sha256_tree(self.root))
 
+
+    def test_nested_git_metadata_is_rejected(self):
+        (self.root / "nested").mkdir()
+        (self.root / "nested" / ".git").mkdir()
+        with self.assertRaisesRegex(ValueError, "Nested Git metadata"):
+            sha256_tree(self.root)
+
+    def test_git_worktree_pointer_file_is_excluded(self):
+        (self.root / "source.txt").write_text("source", encoding="utf-8")
+        before = sha256_tree(self.root)
+        (self.root / ".git").write_text("gitdir: ../.git/worktrees/example\n", encoding="utf-8")
+        self.assertEqual(before, sha256_tree(self.root))
+
     def test_symlink_is_rejected(self):
         target = self.root / "target.txt"
         target.write_text("data", encoding="utf-8")
