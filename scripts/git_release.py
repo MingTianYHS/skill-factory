@@ -5,10 +5,10 @@ import shutil
 import uuid
 from pathlib import Path, PurePosixPath
 
-from common import sha256_tree, utc_now, write_json, append_jsonl
+from common import sha256_tree, iter_skill_files, utc_now, write_json, append_jsonl
 from git_ops import (
     GitError, discover_repo, get_status, require_clean, resolve_managed_path,
-    create_worktree, stage_paths, run_git, create_commit, merge_ff,
+    create_worktree, reject_ignored_paths, stage_paths, run_git, create_commit, merge_ff,
     revert_commit,
 )
 
@@ -147,7 +147,12 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
     try:
         _copy_candidate_into_worktree(Path(candidate_content).resolve(), target,
                                       repository_root=worktree)
-        stage_paths(worktree, [relative], allow_repo_root=(relative == "."), force_ignored=True)
+        candidate_paths = []
+        for item in iter_skill_files(target):
+            item_relative = item.relative_to(target).as_posix()
+            candidate_paths.append(item_relative if relative == "." else f"{relative}/{item_relative}")
+        reject_ignored_paths(worktree, candidate_paths)
+        stage_paths(worktree, [relative], allow_repo_root=(relative == "."))
         staged = run_git(worktree, ["diff", "--cached", "--name-only"]).stdout.splitlines()
         if not staged:
             raise GitError("Candidate produces no Git changes; refusing an empty release")
