@@ -58,14 +58,14 @@ def build_migration(manifest_path: Path) -> tuple[dict, dict]:
     if not snapshot.is_dir():
         return manifest, {"status": "blocked", "reason": f"Managed snapshot is missing: {snapshot}"}
     expected = manifest.get("current_version_hash") or manifest.get("content_hash")
-    snapshot_hash = sha256_tree(snapshot)
+    snapshot_hash = sha256_tree(snapshot, exclude_runtime_data=(skill_id == "skill-factory"))
     if not expected or snapshot_hash != expected:
         return manifest, {
             "status": "blocked", "reason": "Managed snapshot hash does not match the manifest; reconcile before migration",
             "expected_snapshot_hash": expected, "observed_snapshot_hash": snapshot_hash,
         }
     if source.is_dir():
-        source_hash = sha256_tree(source)
+        source_hash = sha256_tree(source, exclude_runtime_data=(skill_id == "skill-factory"))
         source_hash_algorithm = "sha256-tree-v2"
     else:
         source_hash = sha256_file(source)
