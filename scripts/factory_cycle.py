@@ -27,7 +27,15 @@ def reject_symlinks(root: Path):
 def copy_project(source: Path, dest: Path):
     reject_symlinks(source)
     def ignore(directory, names):
-        ignored = {n for n in names if n in EXCLUDE_DIRS or n.endswith((".pyc", ".pyo"))}
+        sensitive_names = {".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}
+        ignored = set()
+        for name in names:
+            if name in EXCLUDE_DIRS or name.endswith((".pyc", ".pyo")):
+                ignored.add(name)
+            elif name in sensitive_names or name.endswith((".pem", ".key", ".p12", ".pfx", ".token")):
+                ignored.add(name)
+            elif name.startswith(".env.") and name != ".env.example":
+                ignored.add(name)
         return ignored
     shutil.copytree(source, dest, ignore=ignore, symlinks=False)
 
