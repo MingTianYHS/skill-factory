@@ -1,10 +1,11 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from git_ops import run_git
 from git_migration_check import inspect_skill
-from skills_git_manager import inspect as inspect_user_skill, locate_skill
+from skills_git_manager import inspect as inspect_user_skill, locate_skill, main as skills_git_main
 
 
 class GitGovernanceTests(unittest.TestCase):
@@ -63,6 +64,24 @@ class GitGovernanceTests(unittest.TestCase):
                 self.skipTest("Symlinks unavailable")
             result = inspect_skill(skill, "user")
             self.assertEqual(result["status"], "blocked")
+
+    def test_user_skill_git_manager_refuses_secret_commit(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "user-skills"
+            skill = self.make_skill(root / "sample")
+            run_git(skill, ["init"])
+            run_git(skill, ["config", "user.name", "Test User"])
+            run_git(skill, ["config", "user.email", "test@example.invalid"])
+            run_git(skill, ["add", "-A"])
+            run_git(skill, ["commit", "-m", "initial"])
+            (skill / ".env.local").write_text("secret\n", encoding="utf-8")
+            with patch("sys.argv", [
+                "skills_git_manager.py", "--root", str(root),
+                "commit", "--skill", "sample", "--message", "unsafe",
+            ]):
+                with self.assertRaisesRegex(SystemExit, "sensitive Skill paths"):
+                    skills_git_main()
+            self.assertNotIn(".env.local", run_git(skill, ["ls-files"]).stdout.splitlines())
 
 
 if __name__ == "__main__":
