@@ -20,9 +20,9 @@ def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=Fa
     if not root.is_dir():
         raise ValueError(f"File traversal root is not a directory: {root}")
     git_names = {".git"} if exclude_git_metadata else set()
-    runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv", "secrets", "credentials"} if exclude_runtime_data else set()
+    runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv", "secrets", "credentials", ".ssh"} if exclude_runtime_data else set()
     runtime_dirs.update(exclude_dirs)
-    runtime_files = {".DS_Store", "Thumbs.db", ".env", "id_rsa", "id_ed25519", "known_hosts"} if exclude_runtime_data else set()
+    runtime_files = {".DS_Store", "Thumbs.db", ".env", "id_rsa", "id_ed25519", "known_hosts", "authorized_keys"} if exclude_runtime_data else set()
     def raise_walk_error(error):
         raise error
     for current, dirs, files in os.walk(root, topdown=True, followlinks=False, onerror=raise_walk_error):
@@ -69,7 +69,7 @@ def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=Fa
 
 def sensitive_skill_files(root):
     """Return credential-like paths that must never enter source Git commits."""
-    forbidden_names = {".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}
+    forbidden_names = {".env", "id_rsa", "id_ed25519", "known_hosts", "authorized_keys", "credentials.json", "secrets.json"}
     forbidden_suffixes = (".pem", ".key", ".p12", ".pfx", ".token")
     findings = []
     for item in iter_skill_files(
@@ -86,7 +86,7 @@ def sensitive_skill_files(root):
             findings.append(relative)
         elif item.name.startswith(".env.") and item.name != ".env.example":
             findings.append(relative)
-        elif any(part in {"secrets", "credentials"} for part in parts):
+        elif any(part in {"secrets", "credentials", ".ssh"} for part in parts):
             findings.append(relative)
     return findings
 
