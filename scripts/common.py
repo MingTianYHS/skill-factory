@@ -20,8 +20,8 @@ def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=Fa
     if not root.is_dir():
         raise ValueError(f"File traversal root is not a directory: {root}")
     git_names = {".git"} if exclude_git_metadata else set()
-    runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv"} if exclude_runtime_data else set()
-    runtime_files = {".DS_Store", "Thumbs.db"} if exclude_runtime_data else set()
+    runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv", "secrets", "credentials"} if exclude_runtime_data else set()
+    runtime_files = {".DS_Store", "Thumbs.db", ".env", "id_rsa", "id_ed25519", "known_hosts"} if exclude_runtime_data else set()
     def raise_walk_error(error):
         raise error
     for current, dirs, files in os.walk(root, topdown=True, followlinks=False, onerror=raise_walk_error):
@@ -46,7 +46,10 @@ def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=Fa
                 if current_path != root:
                     raise ValueError(f"Nested Git metadata is not allowed in Skill content: {current_path / name}")
                 continue
-            if name in runtime_files or (exclude_runtime_data and name.endswith((".pyc", ".pyo"))):
+            if name in runtime_files or (exclude_runtime_data and (
+                name.endswith((".pyc", ".pyo", ".pem", ".key", ".p12", ".pfx", ".token"))
+                or (name.startswith(".env.") and name != ".env.example")
+            )):
                 continue
             item = current_path / name
             try:
