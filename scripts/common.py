@@ -25,13 +25,15 @@ def sha256_tree(root, *, exclude_dirs=(".git",)):
         kept_dirs = []
         for name in sorted(dirs):
             item = current_path / name
-            if name in excluded and current_path == root:
+            if name in excluded:
                 continue
             if item.is_symlink():
                 raise ValueError(f"Symlink is not allowed in hashed tree: {item}")
             kept_dirs.append(name)
         dirs[:] = kept_dirs
         for name in sorted(files):
+            if name in excluded:
+                continue
             item = current_path / name
             if item.is_symlink():
                 raise ValueError(f"Symlink is not allowed in hashed tree: {item}")
