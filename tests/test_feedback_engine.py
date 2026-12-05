@@ -181,4 +181,25 @@ class FeedbackEngineTests(unittest.TestCase):
         import shutil
         shutil.rmtree(managed, ignore_errors=True)
 
+
+    def test_factory_discovery_excludes_workspace_and_secret_runtime_data(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "skills"
+            factory = root / "skill-factory"
+            factory.mkdir(parents=True)
+            (factory / "SKILL.md").write_text(
+                "---\nname: skill-factory\ndescription: Factory package.\n---\n# Factory\n",
+                encoding="utf-8",
+            )
+            workspace = factory / "workspace"
+            workspace.mkdir()
+            (workspace / "feedback.json").write_text("private runtime data", encoding="utf-8")
+            (factory / ".env.local").write_text("secret", encoding="utf-8")
+            output = Path(td) / "inventory.json"
+            self.run_script("discover_skills.py", "--root", root, "--output", output)
+            inventory = json.loads(output.read_text(encoding="utf-8"))
+            record = inventory["skills"][0]
+            self.assertEqual(record["files"], ["SKILL.md"])
+            self.assertEqual(record["content_hash"], record["source_hash"])
+
 if __name__ == "__main__": unittest.main()
