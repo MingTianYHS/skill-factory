@@ -118,7 +118,7 @@ def require_clean(repo: Path, *, allow_untracked: bool = False) -> None:
         raise GitError("Working tree has changes; commit, stash, or review them before this operation")
 
 
-def resolve_managed_path(repo: Path, target: Path) -> str:
+def resolve_managed_path(repo: Path, target: Path, *, allow_repo_root: bool = False) -> str:
     root = Path(repo).expanduser().resolve()
     candidate = Path(target).expanduser()
     if not candidate.is_absolute():
@@ -128,7 +128,11 @@ def resolve_managed_path(repo: Path, target: Path) -> str:
         relative = resolved.relative_to(root)
     except ValueError as exc:
         raise GitError(f"Managed path is outside repository: {target}") from exc
-    if not relative.parts or any(part in (".git", "..") for part in relative.parts):
+    if not relative.parts:
+        if allow_repo_root:
+            return "."
+        raise GitError(f"Unsafe managed path: {target}")
+    if any(part in (".git", "..") for part in relative.parts):
         raise GitError(f"Unsafe managed path: {target}")
     probe = candidate
     while probe != root and root in probe.parents:
@@ -152,13 +156,14 @@ def create_worktree(repo: Path, path: Path, branch: str, base: str = "HEAD") -> 
     if not branch or branch.startswith("-"):
         raise GitError("Invalid worktree branch name")
     run_git(repo, ["check-ref-format", "--branch", branch])
+    destination.parent.mkdir(parents=True, exist_ok=True)
     run_git(repo, ["worktree", "add", "-b", branch, str(destination), base])
 
 
-def stage_paths(repo: Path, paths: Sequence[str]) -> None:
+def stage_paths(repo: Path, paths: Sequence[str], *, allow_repo_root: bool = False) -> None:
     if not paths:
         raise GitError("At least one explicit path is required for staging")
-    safe = [resolve_managed_path(repo, Path(path)) for path in paths]
+    safe = [resolve_managed_path(repo, Path(path), allow_repo_root=allow_repo_root) for path in paths]
     run_git(repo, ["add", "-A", "--", *safe])
 
 
