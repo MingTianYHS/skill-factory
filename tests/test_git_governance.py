@@ -125,5 +125,25 @@ class GitGovernanceTests(unittest.TestCase):
             sensitive = next(x for x in result["checks"] if x["name"] == "sensitive_paths")
             self.assertFalse(sensitive["passed"])
 
+
+    def test_project_skill_nested_repository_is_blocked_by_preflight(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "project"
+            skill = self.make_skill(root / ".agents" / "skills" / "sample")
+            run_git(root, ["init"])
+            run_git(root, ["config", "user.name", "Test User"])
+            run_git(root, ["config", "user.email", "test@example.invalid"])
+            run_git(root, ["add", "-A"])
+            run_git(root, ["commit", "-m", "parent project"])
+            run_git(skill, ["init"])
+            run_git(skill, ["config", "user.name", "Test User"])
+            run_git(skill, ["config", "user.email", "test@example.invalid"])
+            run_git(skill, ["add", "-A"])
+            run_git(skill, ["commit", "-m", "nested Skill repo"])
+            result = inspect_skill(skill, "project")
+            self.assertEqual(result["status"], "blocked")
+            boundary = next(x for x in result["checks"] if x["name"] == "repository_boundary")
+            self.assertFalse(boundary["passed"])
+
 if __name__ == "__main__":
     unittest.main()
