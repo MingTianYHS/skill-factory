@@ -1,6 +1,8 @@
-# Skill Factory 2.0.0 — DSH-first Skill lifecycle engineering system
+# Skill Factory 2.1.0 — Git-Native Skill lifecycle engineering system
 
 Skill Factory is a Skill package operated primarily through DSH, with deterministic local Python tooling. It manages Skills stored in ordinary user-level and project-level `.agents/skills` directories. It is not a DSH plugin and does not modify the DSH runtime.
+
+> **v2.1.0 development branch:** this branch builds on the v2.0.1 repository baseline. Git is the source-history authority for Git-managed Skills and Factory releases; Workspace remains local runtime state. See [Git-Native lifecycle guide](docs/GIT_NATIVE_V2.1.0.md) and [implementation plan](docs/plans/v2.1.0-git-native-plan.md). This is not yet a production release; follow the manual Windows + DSH acceptance gate before deployment.
 
 ## Product principles
 
