@@ -6,7 +6,7 @@ import os
 import shutil
 import uuid
 from pathlib import Path
-from common import sha256_tree, utc_now, write_json, append_jsonl, is_within, has_symlink_component, safe_component
+from common import sha256_tree, utc_now, write_json, append_jsonl, is_within, has_symlink_component, safe_component, sensitive_skill_files
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE = ROOT / "workspace"
@@ -56,6 +56,9 @@ def main():
         if not content.is_dir() or not manifest_path.is_file():
             raise SystemExit(f"Candidate not found: {candidate_dir}")
         reject_symlinks(content)
+        sensitive = sensitive_skill_files(content)
+        if sensitive:
+            raise SystemExit("Refusing to approve or publish credential-like candidate paths:\n" + "\n".join(sensitive))
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         actual_hash = sha256_tree(content)
         if actual_hash != manifest.get("candidate_hash"):
