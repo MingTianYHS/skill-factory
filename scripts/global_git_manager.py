@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from git_ops import GitError, discover_repo, get_status, run_git
+from common import iter_skill_files
 
 
 DEFAULT_ROOT = Path.home() / ".agents" / "skills"
@@ -77,7 +78,6 @@ def main():
             raise SystemExit(
                 f"Refusing to create a nested repository. This Skill is managed by parent repository {info.root}"
             )
-        _identity_configured(skill) if False else None
         try:
             run_git(skill, ["var", "GIT_AUTHOR_IDENT"])
         except GitError as exc:
@@ -104,6 +104,16 @@ def main():
             print(run_git(skill, ["status", "--short"]).stdout or "No changes.")
             return
         _identity_configured(skill)
+        forbidden_suffixes = (".pem", ".key", ".p12", ".pfx", ".token")
+        forbidden_names = {".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}
+        for path in iter_skill_files(skill, exclude_runtime_data=False):
+            parts = path.relative_to(skill).parts
+            if path.name in forbidden_names or path.name.endswith(forbidden_suffixes):
+                raise SystemExit(f"Refusing to commit sensitive file: {path.relative_to(skill)}")
+            if path.name.startswith(".env.") and path.name != ".env.example":
+                raise SystemExit(f"Refusing to commit environment secret: {path.relative_to(skill)}")
+            if any(part in {"secrets", "credentials"} for part in parts):
+                raise SystemExit(f"Refusing to commit sensitive directory: {path.relative_to(skill)}")
         run_git(skill, ["add", "-A", "--", "."])
         staged = run_git(skill, ["diff", "--cached", "--name-only"]).stdout.splitlines()
         if not staged:
