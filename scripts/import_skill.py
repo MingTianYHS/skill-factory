@@ -22,7 +22,8 @@ def main():
         source_files=[src]
     elif src.is_dir() and (src/"SKILL.md").is_file():
         name=a.skill_id or src.name
-        source_files=list(iter_skill_files(src))
+        sid=safe_id(name)
+        source_files=list(iter_skill_files(src, exclude_runtime_data=(sid == "skill-factory")))
     else: raise SystemExit("Expected a Skill directory containing SKILL.md or a SKILL.md file")
     total=0
     for p in source_files:
@@ -41,7 +42,7 @@ def main():
             for p in source_files:
                 if p.is_file():
                     dest=target/p.relative_to(src); dest.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(p,dest)
-        digest=sha256_tree(target)
+        digest=sha256_tree(target, exclude_runtime_data=(sid == "skill-factory"))
         repo_root = None
         repo_type = "unmanaged_skill"
         repo_head = None
