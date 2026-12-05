@@ -133,12 +133,14 @@ class GitReleaseTests(unittest.TestCase):
             candidate = workspace / "candidate"
             candidate.mkdir(parents=True)
             (candidate / "SKILL.md").write_text("new\n", encoding="utf-8")
+            candidate_hash = sha256_tree(candidate)
             with self.assertRaises(Exception):
                 approve_candidate(
                     repository=root, destination=destination, allowed_roots=[root],
-                    candidate_hash=sha256_tree(candidate), candidate_id="PROP-2",
+                    candidate_hash=candidate_hash, candidate_id="PROP-2",
                     skill_id="demo-skill", approved_by="test",
-                    evaluation={"status": "passed"}, manifest={"base_hash": sha256_tree(destination)},
+                    evaluation={"status": "passed", "candidate_hash": candidate_hash},
+                    manifest={"base_hash": sha256_tree(destination)},
                 )
 
     def test_git_ignored_candidate_file_is_rejected_not_force_added(self):
