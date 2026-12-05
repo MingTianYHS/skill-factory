@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "evaluation_id": "EV-0001",
+  "skill_id": "example-skill",
+  "version_id": "candidate-0001",
+  "content_hash": "replace-me",
+  "test_set_id": "fixture-v1",
+  "status": "not_run",
+  "checks": [
+    {
+      "id": "case-1",
+      "type": "contains",
+      "expected": "expected phrase"
+    }
+  ],
+  "created_at": "2026-01-01T00:00:00+00:00"
+}

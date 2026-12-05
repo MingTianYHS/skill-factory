@@ -1,0 +1,2 @@
+# Keep line endings stable: this package's content hashes cover file bytes.
+* text=auto eol=lf

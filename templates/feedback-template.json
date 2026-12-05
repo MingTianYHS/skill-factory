@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "feedback_id": "FB-0001",
+  "skill_id": "example-skill",
+  "version_id": "baseline",
+  "run_id": "RUN-0001",
+  "outcome": "partial",
+  "category": "instruction_ambiguity",
+  "summary": "Redacted concise observation",
+  "created_at": "2026-01-01T00:00:00+00:00"
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Skill Factory Optimization Proposal v2",
+  "type": "object",
+  "required": ["schema_version", "proposal_id", "subject_type", "subject_id", "category", "status", "evidence", "required_next_steps", "created_at"],
+  "properties": {
+    "schema_version": {"const": "2.0"},
+    "proposal_id": {"type": "string"},
+    "subject_type": {"enum": ["skill", "factory"]},
+    "subject_id": {"type": "string"},
+    "category": {"type": "string"},
+    "status": {"enum": ["draft", "accepted", "declined", "candidate_created", "evaluated", "approved", "released", "closed"]},
+    "title": {"type": "string"},
+    "problem_statement": {"type": "string"},
+    "recommendation": {"type": "string"},
+    "evidence_count": {"type": "integer", "minimum": 0},
+    "evidence": {"type": "array", "items": {"type": "object"}},
+    "required_next_steps": {"type": "array", "items": {"type": "string"}},
+    "created_at": {"type": "string", "format": "date-time"}
+  },
+  "additionalProperties": true
+}
