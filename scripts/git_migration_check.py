@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from common import sha256_tree, utc_now, iter_skill_files, has_symlink_component
+from common import sha256_tree, utc_now, iter_skill_files, has_symlink_component, sensitive_skill_files
 from git_ops import GitError, discover_repo, get_status
 
 
@@ -26,6 +26,13 @@ def inspect_skill(path: Path, scope: str) -> dict:
     try:
         item["content_hash"] = sha256_tree(path)
         list(iter_skill_files(path))
+        sensitive = sensitive_skill_files(path)
+        item["checks"].append({
+            "name": "sensitive_paths", "passed": not sensitive,
+            "detail": "Credential-like paths found: " + ", ".join(sensitive) if sensitive else "No known credential-like paths found",
+        })
+        if sensitive:
+            item["warnings"].append("Remove or explicitly review credential-like files before repository migration.")
         item["checks"].append({"name": "content_integrity", "passed": True})
     except (ValueError, OSError) as exc:
         item["checks"].append({"name": "content_integrity", "passed": False, "detail": str(exc)})
