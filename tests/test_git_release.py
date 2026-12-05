@@ -173,11 +173,12 @@ class GitReleaseTests(unittest.TestCase):
             destination = self.make_repo(root)
             workspace = Path(td) / "factory-workspace"
             release, _ = self.run_release(root, destination, workspace)
+            original_branch = run_git(root, ["branch", "--show-current"]).stdout.strip()
             run_git(root, ["switch", "-c", "another-branch"])
             record_path = workspace / "releases" / f"{release['release_id']}.json"
             with self.assertRaisesRegex(Exception, "original release branch"):
                 rollback_release(release_path=record_path, workspace_root=workspace)
-            run_git(root, ["switch", "main"])
+            run_git(root, ["switch", original_branch])
             rolled = rollback_release(release_path=record_path, workspace_root=workspace)
             self.assertEqual(rolled["status"], "rolled_back")
 
