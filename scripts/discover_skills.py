@@ -6,7 +6,6 @@ from common import utc_now,sha256_tree,sha256_file,safe_id,write_json,parse_fron
 from dsh_roots import roots
 
 ROOT=Path(__file__).resolve().parent.parent
-MAX_FILE_BYTES=5*1024*1024
 
 def inspect(path,root,provider):
     if path.is_symlink(): return None
@@ -29,13 +28,18 @@ def inspect(path,root,provider):
     files=[]
     if kind=="directory":
         for p in sorted(package.rglob("*")):
+            if ".git" in p.relative_to(package).parts:
+                continue
             if p.is_symlink():
-                warnings.append(f"Symlink excluded: {p.relative_to(package)}"); continue
+                warnings.append(f"Symlink is not hashable and requires manual review: {p.relative_to(package)}")
+                continue
             if p.is_file():
-                if p.stat().st_size>MAX_FILE_BYTES:
-                    warnings.append(f"File exceeds 5 MiB and excluded: {p.relative_to(package)}"); continue
                 files.append(p.relative_to(package).as_posix())
-        digest=sha256_tree(package)
+        try:
+            digest=sha256_tree(package)
+        except ValueError as exc:
+            digest=None
+            warnings.append(str(exc))
     else:
         files=[path.name]; digest=sha256_file(skill_file)
     scope = "user" if provider.startswith("user-") else "project" if provider.startswith("project-") else "custom"
