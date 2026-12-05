@@ -1,6 +1,8 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
+import release_manager
 from pathlib import Path
 
 from common import sha256_tree, write_json
@@ -227,6 +229,78 @@ class GitReleaseTests(unittest.TestCase):
                     evaluation={"status": "passed", "candidate_hash": candidate_hash},
                     manifest={"source_scope": "user", "base_hash": sha256_tree(destination)},
                 )
+
+
+    def test_release_manager_carries_project_scope_into_git_approval(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "project"
+            destination = self.make_repo(root, ".agents/skills/demo-skill")
+            workspace = Path(td) / "workspace"
+            managed = workspace / "managed" / "demo-skill"
+            candidate_dir = managed / "candidates" / "PROP-CLI"
+            content = candidate_dir / "content"
+            content.mkdir(parents=True)
+            (content / "SKILL.md").write_text("candidate\n", encoding="utf-8")
+            base_hash = sha256_tree(destination)
+            candidate_hash = sha256_tree(content)
+            write_json(managed / "manifest.json", {
+                "skill_id": "demo-skill", "source_scope": "project",
+                "current_version_id": "baseline", "content_hash": base_hash,
+            })
+            write_json(candidate_dir / "candidate.json", {
+                "skill_id": "demo-skill", "candidate_id": "PROP-CLI",
+                "base_version_id": "baseline", "base_hash": base_hash,
+                "candidate_hash": candidate_hash,
+            })
+            write_json(candidate_dir / "evaluation.json", {
+                "status": "passed", "candidate_hash": candidate_hash,
+            })
+            with patch.object(release_manager, "WORKSPACE", workspace), patch("sys.argv", [
+                "release_manager.py", "approve", "--skill-id", "demo-skill",
+                "--candidate-id", "PROP-CLI", "--destination", str(destination),
+                "--allowed-root", str(root), "--approved-by", "test",
+            ]):
+                release_manager.main()
+            approval = json.loads((candidate_dir / "approval.json").read_text(encoding="utf-8"))
+            self.assertEqual(approval["source_scope"], "project")
+            self.assertEqual(approval["repository_type"], "project_parent_repo")
+
+    def test_release_manager_rejects_nested_project_skill_repository(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "project"
+            destination = self.make_repo(root, ".agents/skills/demo-skill")
+            run_git(destination, ["init"])
+            run_git(destination, ["config", "user.name", "Test User"])
+            run_git(destination, ["config", "user.email", "test@example.invalid"])
+            run_git(destination, ["add", "-A"])
+            run_git(destination, ["commit", "-m", "nested repository"])
+            workspace = Path(td) / "workspace"
+            managed = workspace / "managed" / "demo-skill"
+            candidate_dir = managed / "candidates" / "PROP-NESTED-CLI"
+            content = candidate_dir / "content"
+            content.mkdir(parents=True)
+            (content / "SKILL.md").write_text("candidate\n", encoding="utf-8")
+            base_hash = sha256_tree(destination)
+            candidate_hash = sha256_tree(content)
+            write_json(managed / "manifest.json", {
+                "skill_id": "demo-skill", "source_scope": "project",
+                "current_version_id": "baseline", "content_hash": base_hash,
+            })
+            write_json(candidate_dir / "candidate.json", {
+                "skill_id": "demo-skill", "candidate_id": "PROP-NESTED-CLI",
+                "base_version_id": "baseline", "base_hash": base_hash,
+                "candidate_hash": candidate_hash,
+            })
+            write_json(candidate_dir / "evaluation.json", {
+                "status": "passed", "candidate_hash": candidate_hash,
+            })
+            with patch.object(release_manager, "WORKSPACE", workspace), patch("sys.argv", [
+                "release_manager.py", "approve", "--skill-id", "demo-skill",
+                "--candidate-id", "PROP-NESTED-CLI", "--destination", str(destination),
+                "--allowed-root", str(root), "--approved-by", "test",
+            ]):
+                with self.assertRaisesRegex(Exception, "Project Skills must remain parent-managed"):
+                    release_manager.main()
 
 if __name__ == "__main__":
     unittest.main()
