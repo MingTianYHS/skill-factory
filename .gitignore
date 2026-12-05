@@ -21,6 +21,9 @@ temp/
 !.env.example
 secrets/
 credentials/
+.ssh/
+known_hosts
+authorized_keys
 *.pem
 *.key
 *.p12
