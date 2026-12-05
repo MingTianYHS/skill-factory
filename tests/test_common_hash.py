@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from common import sha256_tree
+from common import sha256_tree, sensitive_skill_files
 
 
 class TreeHashTests(unittest.TestCase):
@@ -49,6 +49,13 @@ class TreeHashTests(unittest.TestCase):
             self.skipTest("Symlinks are unavailable on this platform")
         with self.assertRaises(ValueError):
             sha256_tree(self.root)
+
+    def test_sensitive_paths_are_detected_but_workspace_is_ignored(self):
+        (self.root / ".env.local").write_text("secret", encoding="utf-8")
+        (self.root / "workspace").mkdir()
+        (self.root / "workspace" / "credentials.json").write_text("runtime", encoding="utf-8")
+        findings = sensitive_skill_files(self.root)
+        self.assertEqual(findings, [".env.local"])
 
 
 if __name__ == "__main__":
