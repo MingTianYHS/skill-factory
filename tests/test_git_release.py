@@ -96,7 +96,7 @@ class GitReleaseTests(unittest.TestCase):
                 repository=root, destination=destination, allowed_roots=[root],
                 candidate_hash=candidate_hash, candidate_id="PROP-3",
                 skill_id="demo-skill", approved_by="test",
-                evaluation={"status": "passed"}, manifest={"base_hash": sha256_tree(destination)},
+                evaluation={"status": "passed", "candidate_hash": candidate_hash}, manifest={"base_hash": sha256_tree(destination)},
             )
             run_git(root, ["switch", "-c", "different-target-branch"])
             with self.assertRaises(Exception):
@@ -114,11 +114,13 @@ class GitReleaseTests(unittest.TestCase):
             candidate = Path(td) / "candidate"
             candidate.mkdir()
             (candidate / "SKILL.md").write_text("factory candidate\n", encoding="utf-8")
+            candidate_hash = sha256_tree(candidate)
             approval = approve_candidate(
                 repository=root, destination=destination, allowed_roots=[root],
-                candidate_hash=sha256_tree(candidate), candidate_id="PROP-4",
+                candidate_hash=candidate_hash, candidate_id="PROP-4",
                 skill_id="skill-factory", approved_by="test",
-                evaluation={"status": "passed"}, manifest={"base_hash": sha256_tree(destination)},
+                evaluation={"status": "passed", "candidate_hash": candidate_hash},
+                manifest={"base_hash": sha256_tree(destination)},
             )
             self.assertEqual(approval["repository_type"], "factory_repo")
 
