@@ -5,7 +5,6 @@ from pathlib import Path
 from common import sha256_tree,safe_id,utc_now,write_json,is_within,has_symlink_component
 
 ROOT=Path(__file__).resolve().parent.parent
-MAX_FILE_BYTES=5*1024*1024
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument("--source",required=True); ap.add_argument("--allowed-root",action="append",required=True)
     ap.add_argument("--skill-id",default=""); ap.add_argument("--workspace",default=str(ROOT/"workspace/managed"))
@@ -23,14 +22,13 @@ def main():
         source_files=[src]
     elif src.is_dir() and (src/"SKILL.md").is_file():
         name=a.skill_id or src.name
-        source_files=list(src.rglob("*"))
+        source_files=[p for p in src.rglob("*") if ".git" not in p.relative_to(src).parts]
     else: raise SystemExit("Expected a Skill directory containing SKILL.md or a SKILL.md file")
     total=0
     for p in source_files:
         if p.is_symlink(): raise SystemExit(f"Symlink is not allowed: {p}")
         if p.is_file():
             total+=p.stat().st_size
-            if p.stat().st_size>MAX_FILE_BYTES: raise SystemExit(f"File exceeds 5 MiB: {p}")
     if total>50*1024*1024: raise SystemExit("Skill package exceeds 50 MiB total limit")
     sid=safe_id(name); parent=Path(a.workspace)/sid
     user_root = Path.home() / ".agents" / "skills"
