@@ -157,7 +157,8 @@ class GitReleaseTests(unittest.TestCase):
                 repository=root, destination=destination, allowed_roots=[root],
                 candidate_hash=candidate_hash, candidate_id="PROP-IGNORED",
                 skill_id="demo-skill", approved_by="test",
-                evaluation={"status": "passed"}, manifest={"base_hash": sha256_tree(destination)},
+                evaluation={"status": "passed", "candidate_hash": candidate_hash},
+                manifest={"base_hash": sha256_tree(destination)},
             )
             approval_path = candidate.parent / "approval.json"
             write_json(approval_path, approval)
