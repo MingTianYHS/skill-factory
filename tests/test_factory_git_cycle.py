@@ -59,6 +59,7 @@ class FactoryGitCycleTests(unittest.TestCase):
             self.assertFalse(result["passed"])
             with self.assertRaises(GitError):
                 approve(candidate_id="PROP-2", approved_by="test", review_note="", workspace=workspace)
+            (Path(record["candidate_worktree"]) / "README.md").write_text("base\n", encoding="utf-8")
             cleanup(candidate_id="PROP-2", workspace=workspace)
 
     def test_candidate_change_after_validation_invalidates_approval(self):
@@ -71,6 +72,8 @@ class FactoryGitCycleTests(unittest.TestCase):
             (Path(record["candidate_worktree"]) / "README.md").write_text("tampered\n", encoding="utf-8")
             with self.assertRaises(GitError):
                 approve(candidate_id="PROP-3", approved_by="test", review_note="", workspace=workspace)
+            (Path(record["candidate_worktree"]) / "README.md").write_text("candidate\n", encoding="utf-8")
+            cleanup(candidate_id="PROP-3", workspace=workspace)
 
     def test_target_advance_after_approval_blocks_promote(self):
         with tempfile.TemporaryDirectory() as td:
@@ -85,6 +88,7 @@ class FactoryGitCycleTests(unittest.TestCase):
             run_git(root, ["commit", "-m", "later target change"])
             with self.assertRaises(GitError):
                 promote(candidate_id="PROP-4", approval_id=approval["approval_id"], workspace=workspace)
+            cleanup(candidate_id="PROP-4", workspace=workspace)
 
     def test_cleanup_refuses_dirty_worktree(self):
         with tempfile.TemporaryDirectory() as td:
@@ -94,6 +98,8 @@ class FactoryGitCycleTests(unittest.TestCase):
             (Path(record["candidate_worktree"]) / "README.md").write_text("dirty\n", encoding="utf-8")
             with self.assertRaises(GitError):
                 cleanup(candidate_id="PROP-5", workspace=workspace)
+            (Path(record["candidate_worktree"]) / "README.md").write_text("base\n", encoding="utf-8")
+            cleanup(candidate_id="PROP-5", workspace=workspace)
 
 
 if __name__ == "__main__":
