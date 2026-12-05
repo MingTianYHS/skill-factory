@@ -12,7 +12,7 @@ from common import sha256_file, sha256_tree, utc_now, write_json, append_jsonl, 
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE = ROOT / "workspace"
-EXCLUDE_DIRS = {".git", "__pycache__", "workspace", ".pytest_cache"}
+EXCLUDE_DIRS = {".git", "__pycache__", "workspace", "runtime", "logs", "cache", "tmp", "temp", "secrets", "credentials", ".pytest_cache", ".venv", "venv"}
 EXCLUDE_FILES = {"*.pyc", "*.pyo"}
 
 def project_hash(root: Path) -> str:
