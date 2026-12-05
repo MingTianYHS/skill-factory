@@ -60,7 +60,11 @@ def _hash_json(data: dict) -> str:
 def _validate_sensitive_paths(worktree: Path) -> None:
     forbidden_suffixes = (".pem", ".key", ".p12", ".pfx", ".token")
     forbidden_names = {".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}
-    for path in iter_skill_files(worktree, exclude_runtime_data=False):
+    for path in iter_skill_files(
+        worktree, exclude_runtime_data=False,
+        exclude_dirs={"workspace", "runtime", "logs", "cache", "tmp", "temp",
+                      "__pycache__", ".pytest_cache", ".venv", "venv"},
+    ):
         rel = path.relative_to(worktree).as_posix()
         parts = PurePosixPath(rel).parts
         if any(part in {"workspace", "runtime", "logs", "cache", "tmp", "temp",
