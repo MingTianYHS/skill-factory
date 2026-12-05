@@ -100,10 +100,13 @@ def main():
             repo_info = None
         if repo_info is not None:
             from git_release import approve_candidate
+            source_record = managed_manifest.get("source") if isinstance(managed_manifest.get("source"), dict) else {}
+            git_manifest = dict(manifest)
+            git_manifest["source_scope"] = managed_manifest.get("source_scope") or source_record.get("scope") or ""
             git_approval = approve_candidate(
                 repository=repo_info.root, destination=dest, allowed_roots=allowed,
                 candidate_hash=actual_hash, candidate_id=a.candidate_id, skill_id=a.skill_id,
-                approved_by=a.approved_by, evaluation=evaluation, manifest=manifest,
+                approved_by=a.approved_by, evaluation=evaluation, manifest=git_manifest,
                 expected_current_hash=a.expected_current_hash,
             )
             write_json(candidate_dir / "approval.json", git_approval)
