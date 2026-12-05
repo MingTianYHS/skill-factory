@@ -113,15 +113,20 @@ def get_status(repo: Path) -> GitStatus:
     staged = any(line[0] not in " ?" for line in lines)
     untracked = any(line.startswith("??") for line in lines)
     tracked_dirty = any(line.startswith("??") is False for line in lines)
+    env = os.environ.copy()
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX"):
+        env.pop(key, None)
     try:
         upstream_result = subprocess.run(
             [_git_executable(), "-C", str(Path(repo).resolve()), "rev-parse",
              "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
-            text=True, capture_output=True, timeout=15, shell=False
+            text=True, capture_output=True, timeout=15, shell=False, env=env
         )
         upstream = upstream_result.stdout.strip() if upstream_result.returncode == 0 else None
-    except subprocess.TimeoutExpired:
-        raise GitError("Timed out while reading the repository upstream")
+    except subprocess.TimeoutExpired as exc:
+        raise GitError("Timed out while reading the repository upstream") from exc
     ahead = behind = 0
     if upstream:
         counts = run_git(repo, ["rev-list", "--left-right", "--count",
