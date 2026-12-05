@@ -56,10 +56,11 @@ def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=Fa
 
 def sha256_tree(root, *, exclude_git_metadata=True, exclude_runtime_data=False):
     """Hash every regular file in a Skill tree; never silently omit large files."""
+    root = Path(root).expanduser().resolve()
     h = hashlib.sha256()
     for item in iter_skill_files(root, exclude_git_metadata=exclude_git_metadata,
                                  exclude_runtime_data=exclude_runtime_data, reject_symlinks=True):
-        rel = item.relative_to(Path(root)).as_posix()
+        rel = item.relative_to(root).as_posix()
         h.update(rel.encode("utf-8")); h.update(bytes([0]))
         h.update(sha256_file(item).encode("ascii"))
     return h.hexdigest()
