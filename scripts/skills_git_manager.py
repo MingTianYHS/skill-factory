@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from common import iter_skill_files, has_symlink_component
+from common import iter_skill_files, has_symlink_component, sensitive_skill_files
 from git_ops import GitError, discover_repo, get_status, run_git
 
 
@@ -151,17 +151,9 @@ def main():
     if args.command == "status":
         print(json.dumps(current, ensure_ascii=False, indent=2)); return
     if args.command == "commit":
-        for path in iter_skill_files(skill, exclude_runtime_data=False):
-            parts = path.relative_to(skill).parts
-            name = path.name
-            if name in {".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}:
-                raise SystemExit(f"Refusing to commit sensitive file: {path.relative_to(skill)}")
-            if name.endswith((".pem", ".key", ".p12", ".pfx", ".token")):
-                raise SystemExit(f"Refusing to commit sensitive file: {path.relative_to(skill)}")
-            if name.startswith(".env.") and name != ".env.example":
-                raise SystemExit(f"Refusing to commit environment secret: {path.relative_to(skill)}")
-            if any(part in {"secrets", "credentials"} for part in parts):
-                raise SystemExit(f"Refusing to commit sensitive directory: {path.relative_to(skill)}")
+        sensitive = sensitive_skill_files(skill)
+        if sensitive:
+            raise SystemExit("Refusing to commit sensitive Skill paths:\n" + "\n".join(sensitive))
         run_git(skill, ["add", "-A", "--", "."])
         staged = run_git(skill, ["diff", "--cached", "--name-only"]).stdout.splitlines()
         if not staged:
