@@ -10,7 +10,7 @@ def sha256_file(path):
         for chunk in iter(lambda:f.read(1024*1024),b""): h.update(chunk)
     return h.hexdigest()
 
-def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=False, reject_symlinks=True):
+def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=False, reject_symlinks=True, exclude_dirs=()):
     """Yield regular Skill files in stable order under an explicit traversal policy."""
     import os
     import stat
@@ -21,6 +21,7 @@ def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=Fa
         raise ValueError(f"File traversal root is not a directory: {root}")
     git_names = {".git"} if exclude_git_metadata else set()
     runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv", "secrets", "credentials"} if exclude_runtime_data else set()
+    runtime_dirs.update(exclude_dirs)
     runtime_files = {".DS_Store", "Thumbs.db", ".env", "id_rsa", "id_ed25519", "known_hosts"} if exclude_runtime_data else set()
     def raise_walk_error(error):
         raise error
@@ -71,7 +72,11 @@ def sensitive_skill_files(root):
     forbidden_names = {".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}
     forbidden_suffixes = (".pem", ".key", ".p12", ".pfx", ".token")
     findings = []
-    for item in iter_skill_files(root, exclude_runtime_data=False):
+    for item in iter_skill_files(
+        root, exclude_runtime_data=False,
+        exclude_dirs={"workspace", "runtime", "logs", "cache", "tmp", "temp",
+                      "__pycache__", ".pytest_cache", ".venv", "venv"},
+    ):
         relative = item.relative_to(Path(root)).as_posix()
         parts = Path(relative).parts
         if parts and parts[0] in {"workspace", "runtime", "logs", "cache", "tmp", "temp",
