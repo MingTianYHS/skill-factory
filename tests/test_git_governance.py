@@ -4,7 +4,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 from git_ops import run_git
-from git_migration_check import inspect_skill
+from git_migration_check import inspect_skill, skill_paths_for_root
 from skills_git_manager import inspect as inspect_user_skill, locate_skill, main as skills_git_main
 
 
@@ -82,6 +82,22 @@ class GitGovernanceTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "sensitive Skill paths"):
                     skills_git_main()
             self.assertNotIn(".env.local", run_git(skill, ["ls-files"]).stdout.splitlines())
+
+    def test_project_preflight_scans_only_direct_skills_under_agents_skills(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "project"
+            skill = self.make_skill(root / ".agents" / "skills" / "sample")
+            self.make_skill(root / "other-folder" / "nested-skill")
+            run_git(root, ["init"])
+            run_git(root, ["config", "user.name", "Test User"])
+            run_git(root, ["config", "user.email", "test@example.invalid"])
+            run_git(root, ["add", "-A"])
+            run_git(root, ["commit", "-m", "initial"])
+            found = skill_paths_for_root(root, "project")
+            self.assertEqual(found, [skill])
+            result = inspect_skill(found[0], "project")
+            self.assertEqual(result["recommended_repository_type"], "project_parent_repo")
+            self.assertEqual(result["status"], "ready_for_manual_review")
 
 
 if __name__ == "__main__":
