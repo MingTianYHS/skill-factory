@@ -2,7 +2,7 @@
 """Read-only, one-level discovery of DSH-compatible Skill roots."""
 import argparse,json,sys
 from pathlib import Path
-from common import utc_now,sha256_tree,sha256_file,safe_id,write_json,parse_frontmatter
+from common import utc_now,sha256_tree,sha256_file,safe_id,write_json,parse_frontmatter,iter_skill_files
 from dsh_roots import roots
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -27,17 +27,11 @@ def inspect(path,root,provider):
     if not meta.get("description"): warnings.append("Missing frontmatter description")
     files=[]
     if kind=="directory":
-        for p in sorted(package.rglob("*")):
-            if ".git" in p.relative_to(package).parts:
-                continue
-            if p.is_symlink():
-                warnings.append(f"Symlink is not hashable and requires manual review: {p.relative_to(package)}")
-                continue
-            if p.is_file():
-                files.append(p.relative_to(package).as_posix())
         try:
+            files=[p.relative_to(package).as_posix() for p in iter_skill_files(package)]
             digest=sha256_tree(package)
         except ValueError as exc:
+            files=[]
             digest=None
             warnings.append(str(exc))
     else:
