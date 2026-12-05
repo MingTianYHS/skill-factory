@@ -27,6 +27,7 @@ class GitRepoInfo:
     root: Path
     git_dir: Path
     worktree: Path
+    common_git_dir: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -89,7 +90,9 @@ def discover_repo(path: Path) -> GitRepoInfo:
     cwd = target if target.is_dir() else target.parent
     root = Path(run_git(cwd, ["rev-parse", "--show-toplevel"]).stdout.strip()).resolve()
     git_dir = Path(run_git(root, ["rev-parse", "--absolute-git-dir"]).stdout.strip()).resolve()
-    return GitRepoInfo(root=root, git_dir=git_dir, worktree=root)
+    common_raw = Path(run_git(root, ["rev-parse", "--git-common-dir"]).stdout.strip())
+    common_git_dir = (root / common_raw).resolve() if not common_raw.is_absolute() else common_raw.resolve()
+    return GitRepoInfo(root=root, git_dir=git_dir, worktree=root, common_git_dir=common_git_dir)
 
 
 def get_status(repo: Path) -> GitStatus:
