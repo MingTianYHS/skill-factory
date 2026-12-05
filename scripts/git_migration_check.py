@@ -45,8 +45,15 @@ def inspect_skill(path: Path, scope: str) -> dict:
             "working_tree_clean": not status.dirty,
         })
         if info.root == path:
-            item["recommended_repository_type"] = "standalone_skill_repo" if scope == "user" else "existing_skill_repo"
-            item["checks"].append({"name": "repository_boundary", "passed": True, "detail": "Skill directory is the repository root"})
+            if scope == "project":
+                item["recommended_repository_type"] = "nested_project_skill_repo_violation"
+                item["checks"].append({
+                    "name": "repository_boundary", "passed": False,
+                    "detail": "Project Skills must remain directories in the parent project repository; remove the nested Git repository after preserving any needed history",
+                })
+            else:
+                item["recommended_repository_type"] = "standalone_skill_repo"
+                item["checks"].append({"name": "repository_boundary", "passed": True, "detail": "User Skill directory is the repository root"})
         elif scope == "project" and path.is_relative_to(info.root):
             relative = path.relative_to(info.root).as_posix()
             if relative.startswith(".agents/skills/"):
