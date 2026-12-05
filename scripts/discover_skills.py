@@ -2,7 +2,7 @@
 """Read-only, one-level discovery of DSH-compatible Skill roots."""
 import argparse,json,sys,hashlib
 from pathlib import Path
-from common import utc_now,sha256_tree,sha256_file,safe_id,write_json,parse_frontmatter,iter_skill_files
+from common import utc_now,sha256_tree,sha256_file,safe_id,write_json,parse_frontmatter,iter_skill_files,sensitive_skill_files
 from dsh_roots import roots
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -54,6 +54,10 @@ def inspect(path,root,provider):
             warnings.append(str(exc))
     else:
         files=[path.name]; digest=sha256_file(skill_file)
+    if kind == "directory":
+        sensitive = sensitive_skill_files(package)
+        if sensitive:
+            warnings.append("Credential-like paths require manual review: " + ", ".join(sensitive))
     scope = "user" if provider.startswith("user-") else "project" if provider.startswith("project-") else "custom"
     source_path = path.resolve()
     asset_seed = f"{scope}{chr(0)}{str(source_path).casefold()}".encode("utf-8")
