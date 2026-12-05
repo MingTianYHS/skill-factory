@@ -56,6 +56,8 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
             f"Destination baseline mismatch: candidate expects {expected or '(unspecified)'}, observed {current_hash}"
         )
     status = get_status(repo_root)
+    if status.branch == "(detached)":
+        raise GitError("Cannot approve a release from a detached HEAD; switch to the intended release branch")
     return {
         "schema_version": "2.1",
         "approval_id": "APR-" + uuid.uuid4().hex[:12],
@@ -103,7 +105,7 @@ def _copy_candidate_into_worktree(source: Path, target: Path, *, repository_root
                 raise GitError(f"Candidate contains a symlink: {child}")
             destination = target / child.name
             if child.is_dir():
-                shutil.copytree(child, destination)
+                shutil.copytree(child, destination, ignore=shutil.ignore_patterns(".git"))
             else:
                 shutil.copy2(child, destination)
         return
@@ -125,7 +127,11 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
         raise GitError("Candidate hash differs from the approved hash")
     if approval.get("status") != "approved":
         raise GitError("Approval is not in approved state")
+    if sha256_tree(candidate_content) != candidate_hash:
+        raise GitError("Candidate content changed after approval")
     status = get_status(repo_root)
+    if status.branch == "(detached)":
+        raise GitError("Cannot promote into a detached HEAD")
     if status.head != approval.get("base_commit"):
         raise GitError("Repository HEAD changed after approval; re-evaluate and approve again")
     require_clean(repo_root)
@@ -180,6 +186,7 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
         write_json(approval_path, approval)
         _update_managed_records(workspace_root, skill_id, candidate_content, candidate_hash,
                                 release_id, record, rollback=False)
+        write_json(record_path, record)
         try:
             run_git(repo_root, ["worktree", "remove", str(worktree)])
         except GitError:
@@ -230,7 +237,7 @@ def _update_managed_records(workspace_root: Path, skill_id: str, candidate_conte
             version_dir = workspace / "managed" / skill_id / "versions" / version_id
             version_content = version_dir / "content"
             version_content.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(candidate_content, version_content)
+            shutil.copytree(candidate_content, version_content, ignore=shutil.ignore_patterns(".git"))
             write_json(version_dir / "version.json", {
                 "schema_version": "2.1", "skill_id": skill_id, "version_id": version_id,
                 "parent_version_id": previous, "content_hash": candidate_hash,
