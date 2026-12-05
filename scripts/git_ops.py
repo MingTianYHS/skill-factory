@@ -95,6 +95,16 @@ def discover_repo(path: Path) -> GitRepoInfo:
     return GitRepoInfo(root=root, git_dir=git_dir, worktree=root, common_git_dir=common_git_dir)
 
 
+def same_repository(first: Path, second: Path) -> bool:
+    """Return whether paths belong to the same Git common directory (including Worktrees)."""
+    try:
+        a = discover_repo(first)
+        b = discover_repo(second)
+        return a.common_git_dir == b.common_git_dir
+    except GitError:
+        return False
+
+
 def get_status(repo: Path) -> GitStatus:
     branch = run_git(repo, ["branch", "--show-current"]).stdout.strip() or "(detached)"
     head = run_git(repo, ["rev-parse", "HEAD"]).stdout.strip()
