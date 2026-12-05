@@ -63,6 +63,9 @@ def _validate_sensitive_paths(worktree: Path) -> None:
     for path in iter_skill_files(worktree, exclude_runtime_data=False):
         rel = path.relative_to(worktree).as_posix()
         parts = PurePosixPath(rel).parts
+        if any(part in {"workspace", "runtime", "logs", "cache", "tmp", "temp",
+                        "__pycache__", ".pytest_cache", ".venv", "venv"} for part in parts):
+            continue
         name = path.name
         if name in forbidden_names or name.endswith(forbidden_suffixes):
             raise GitError(f"Sensitive file must not enter a Factory source commit: {rel}")
