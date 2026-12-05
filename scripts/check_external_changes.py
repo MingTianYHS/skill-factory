@@ -24,7 +24,7 @@ def main():
     actual = sha256_tree(source, exclude_runtime_data=(a.skill_id == "skill-factory")) if source.is_dir() else sha256_file(source)
     expected = manifest["content_hash"]
     status = "unchanged" if actual == expected else "external_change"
-    result = {"schema_version": "2.0", "skill_id": a.skill_id, "source_path": str(source),
+    result = {"schema_version": "2.1", "skill_id": a.skill_id, "source_path": str(source),
               "expected_hash": expected, "observed_hash": actual, "status": status, "checked_at": utc_now()}
     if status == "external_change":
         registry_path = ROOT / "workspace/registry/skills.json"
