@@ -15,7 +15,7 @@ class FactoryGitCycleTests(unittest.TestCase):
         run_git(root, ["config", "user.email", "test@example.invalid"])
         (root / "SKILL.md").write_text("---\nname: skill-factory\n---\n", encoding="utf-8")
         (root / "README.md").write_text("base\n", encoding="utf-8")
-        (root / ".gitignore").write_text("workspace/\n__pycache__/\n", encoding="utf-8")
+        (root / ".gitignore").write_text("workspace/\n__pycache__/\nignored.txt\n", encoding="utf-8")
         run_git(root, ["add", "-A"])
         run_git(root, ["commit", "-m", "initial"])
         return root
@@ -105,6 +105,23 @@ class FactoryGitCycleTests(unittest.TestCase):
                 cleanup(candidate_id="PROP-5", workspace=workspace)
             (Path(record["candidate_worktree"]) / "README.md").write_text("base\n", encoding="utf-8")
             cleanup(candidate_id="PROP-5", workspace=workspace)
+
+    def test_validation_rejects_git_ignored_untracked_candidate_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self.make_repo(Path(td) / "factory")
+            workspace = Path(td) / "workspace"
+            record = prepare(repo=root, proposal_id="PROP-IGNORED", workspace=workspace, base_ref="main")
+            worktree = Path(record["candidate_worktree"])
+            (worktree / "README.md").write_text("candidate\n", encoding="utf-8")
+            (worktree / "ignored.txt").write_text("must not be silently omitted\n", encoding="utf-8")
+            with patch("factory_git_cycle._run_checks", return_value=[
+                {"name": "mocked_checks", "passed": True, "timed_out": False}
+            ]):
+                with self.assertRaisesRegex(GitError, "Git-ignored file"):
+                    validate(candidate_id="PROP-IGNORED", workspace=workspace)
+            (worktree / "README.md").write_text("base\n", encoding="utf-8")
+            (worktree / "ignored.txt").unlink()
+            cleanup(candidate_id="PROP-IGNORED", workspace=workspace)
 
 
 if __name__ == "__main__":
