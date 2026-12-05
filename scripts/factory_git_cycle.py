@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 from common import sha256_tree, iter_skill_files, utc_now, write_json, append_jsonl, safe_component
 from git_ops import (
     GitError, discover_repo, get_status, require_clean, run_git,
-    create_worktree, merge_ff, revert_commit,
+    create_worktree, merge_ff, revert_commit, same_repository,
 )
 
 
@@ -162,7 +162,7 @@ def validate(*, candidate_id: str, workspace: Path) -> dict:
     base, manifest = _load_candidate(workspace, candidate_id)
     worktree = Path(manifest["candidate_worktree"]).resolve()
     repo = Path(manifest["repository_root"]).resolve()
-    if discover_repo(worktree).root != repo:
+    if not same_repository(worktree, repo):
         raise GitError("Candidate Worktree no longer belongs to the registered Factory repository")
     status = get_status(worktree)
     if status.branch != manifest["candidate_branch"]:
@@ -380,7 +380,7 @@ def cleanup(*, candidate_id: str, workspace: Path) -> dict:
         manifest["worktree_cleanup"] = "already_missing"
         write_json(base / "factory-candidate.json", manifest)
         return manifest
-    if discover_repo(worktree).root != repo:
+    if not same_repository(worktree, repo):
         raise GitError("Worktree does not belong to the registered Factory repository")
     require_clean(worktree)
     run_git(repo, ["worktree", "remove", str(worktree)])
