@@ -174,6 +174,12 @@ def main():
         return
 
     if a.cmd in ("status", "cleanup"):
+        candidate_manifest = WORKSPACE / "factory" / "candidates" / a.candidate_id / "factory-candidate.json"
+        if not candidate_manifest.is_file():
+            raise SystemExit(f"Factory candidate not found: {a.candidate_id}")
+        candidate_record = json.loads(candidate_manifest.read_text(encoding="utf-8"))
+        if candidate_record.get("lifecycle") != "git_worktree":
+            raise SystemExit("status/cleanup are available only for Git Worktree candidates")
         from factory_git_cycle import status as git_status, cleanup as git_cleanup
         result = git_status(candidate_id=a.candidate_id, workspace=WORKSPACE) if a.cmd == "status" else git_cleanup(candidate_id=a.candidate_id, workspace=WORKSPACE)
         print(json.dumps(result, ensure_ascii=False, indent=2))
