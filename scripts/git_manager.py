@@ -15,9 +15,10 @@ def main():
         if not (ROOT/".git").exists():
             r=run(["init"])
             if r.returncode: raise SystemExit(r.stderr)
-        for args in [["config","user.name","Skill Factory"],["config","user.email","skill-factory@localhost"]]:
-            r=run(args)
-            if r.returncode: raise SystemExit(r.stderr)
+        # Respect the user's existing Git identity; never rewrite Git config.
+        identity = run(["var", "GIT_AUTHOR_IDENT"])
+        if identity.returncode:
+            raise SystemExit("Git author identity is not configured. Set user.name and user.email in your own Git config, then retry.")
         print("Git initialized:",ROOT)
     elif a.cmd=="status":
         r=run(["status","--short"]); print(r.stdout or "Working tree clean")
