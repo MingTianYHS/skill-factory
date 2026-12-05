@@ -65,6 +65,24 @@ def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=Fa
             yield item
 
 
+
+def sensitive_skill_files(root):
+    """Return credential-like paths that must never enter source Git commits."""
+    forbidden_names = {".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}
+    forbidden_suffixes = (".pem", ".key", ".p12", ".pfx", ".token")
+    findings = []
+    for item in iter_skill_files(root, exclude_runtime_data=False):
+        relative = item.relative_to(Path(root)).as_posix()
+        parts = Path(relative).parts
+        if item.name in forbidden_names or item.name.endswith(forbidden_suffixes):
+            findings.append(relative)
+        elif item.name.startswith(".env.") and item.name != ".env.example":
+            findings.append(relative)
+        elif any(part in {"secrets", "credentials"} for part in parts):
+            findings.append(relative)
+    return findings
+
+
 def sha256_tree(root, *, exclude_git_metadata=True, exclude_runtime_data=False):
     """Hash every regular file in a Skill tree; never silently omit large files."""
     raw_root = Path(root).expanduser()
