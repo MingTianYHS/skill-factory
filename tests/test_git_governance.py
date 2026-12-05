@@ -113,5 +113,17 @@ class GitGovernanceTests(unittest.TestCase):
         finally:
             runtime_file.unlink(missing_ok=True)
 
+
+    def test_migration_preflight_blocks_credential_like_files(self):
+        with tempfile.TemporaryDirectory() as td:
+            skill = self.make_skill(Path(td) / "sample")
+            ssh = skill / ".ssh"
+            ssh.mkdir()
+            (ssh / "id_ed25519").write_text("private key placeholder\n", encoding="utf-8")
+            result = inspect_skill(skill, "user")
+            self.assertEqual(result["status"], "blocked")
+            sensitive = next(x for x in result["checks"] if x["name"] == "sensitive_paths")
+            self.assertFalse(sensitive["passed"])
+
 if __name__ == "__main__":
     unittest.main()
