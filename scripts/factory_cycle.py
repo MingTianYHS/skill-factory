@@ -47,7 +47,15 @@ def run_validation(candidate: Path):
         ([sys.executable, "scripts/validate_references.py", "--skill", str(candidate)], "factory_skill_references")
     ]
     for command, name in commands:
-        result = subprocess.run(command, cwd=candidate, text=True, capture_output=True)
+        try:
+            result = subprocess.run(command, cwd=candidate, text=True, capture_output=True, timeout=300)
+        except subprocess.TimeoutExpired as exc:
+            checks.append({"name": name, "passed": False, "review_required": False,
+                           "returncode": None, "timed_out": True,
+                           "stdout": (exc.stdout or "")[-12000:] if isinstance(exc.stdout, str) else "",
+                           "stderr": (exc.stderr or "")[-12000:] if isinstance(exc.stderr, str) else "",
+                           "timeout_seconds": 300})
+            continue
         passed = result.returncode == 0
         review_required = False
         parsed = None
@@ -128,8 +136,10 @@ def main():
         staged = target.parent / f".{target.name}.{a.factory_release_id}.rollback-staging"
         previous = target.parent / f".{target.name}.{a.factory_release_id}.rollback-current"
         copy_project(backup, staged)
-        if (backup / "workspace").is_dir():
-            shutil.copytree(backup / "workspace", staged / "workspace", dirs_exist_ok=True)
+        # Roll back code only. Preserve the currently active Workspace, including
+        # feedback and release events created after the original upgrade.
+        if (target / "workspace").is_dir():
+            shutil.copytree(target / "workspace", staged / "workspace", dirs_exist_ok=True)
         os.replace(target, previous)
         try:
             os.replace(staged, target)
