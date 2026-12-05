@@ -161,6 +161,32 @@ def _run_checks(worktree: Path) -> list[dict]:
     return checks
 
 
+
+def _is_runtime_path(path: str) -> bool:
+    parts = PurePosixPath(path.replace("\\", "/")).parts
+    runtime = {"workspace", "runtime", "logs", "cache", "tmp", "temp",
+               "__pycache__", ".pytest_cache", ".venv", "venv"}
+    return any(part in runtime for part in parts)
+
+
+def _stage_candidate_source(worktree: Path) -> list[str]:
+    # Stage explicit source file paths rather than relying on Git pathspec exclusions,
+    # whose parsing differs across Git for Windows versions.
+    source_files = [
+        path.relative_to(worktree).as_posix()
+        for path in iter_skill_files(worktree, exclude_runtime_data=True)
+    ]
+    tracked_raw = run_git(worktree, ["ls-files", "-z"]).stdout
+    tracked_files = [path for path in tracked_raw.split("\0") if path]
+    paths = sorted(set(path for path in source_files + tracked_files if not _is_runtime_path(path)))
+    if paths:
+        run_git(worktree, ["add", "-A", "--", *paths])
+    staged_raw = run_git(worktree, ["diff", "--cached", "--name-only", "-z"]).stdout
+    staged = [path for path in staged_raw.split("\0") if path]
+    if any(_is_runtime_path(path) for path in staged):
+        raise GitError("Runtime/Workspace paths appeared in the candidate staging area")
+    return staged
+
 def validate(*, candidate_id: str, workspace: Path) -> dict:
     base, manifest = _load_candidate(workspace, candidate_id)
     worktree = Path(manifest["candidate_worktree"]).resolve()
@@ -195,11 +221,8 @@ def validate(*, candidate_id: str, workspace: Path) -> dict:
         write_json(base / "factory-candidate.json", manifest)
         return result
 
-    # Stage all candidate source changes, while excluding Workspace/runtime directories.
-    run_git(worktree, ["add", "-A", "--", ".", *RUNTIME_EXCLUDES])
-    staged_paths = run_git(worktree, ["diff", "--cached", "--name-only"]).stdout.splitlines()
-    if any(path == "workspace" or path.startswith("workspace/") for path in staged_paths):
-        raise GitError("Workspace files appeared in the candidate staging area; refusing commit")
+    # Stage an explicit, deterministic source file list; Workspace/runtime files are excluded.
+    staged_paths = _stage_candidate_source(worktree)
     if not staged_paths and status.head == manifest["base_commit"]:
         raise GitError("Candidate has no source changes to validate and commit")
     if staged_paths:
