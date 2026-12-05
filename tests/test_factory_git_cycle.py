@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from git_ops import run_git, GitError
 from factory_git_cycle import prepare, validate, approve, promote, rollback, cleanup
+from factory_cycle import copy_project
 
 
 class FactoryGitCycleTests(unittest.TestCase):
@@ -123,6 +124,24 @@ class FactoryGitCycleTests(unittest.TestCase):
             (worktree / "ignored.txt").unlink()
             cleanup(candidate_id="PROP-IGNORED", workspace=workspace)
 
+
+
+    def test_legacy_factory_candidate_copy_excludes_runtime_and_credentials(self):
+        with tempfile.TemporaryDirectory() as td:
+            source = Path(td) / "source"
+            source.mkdir()
+            (source / "SKILL.md").write_text("---\nname: skill-factory\n---\n", encoding="utf-8")
+            (source / "main.py").write_text("print('ok')\n", encoding="utf-8")
+            for folder in ("workspace", "runtime", "secrets", "credentials", ".venv"):
+                (source / folder).mkdir()
+                (source / folder / "private.txt").write_text("private\n", encoding="utf-8")
+            (source / ".env.local").write_text("secret\n", encoding="utf-8")
+            destination = Path(td) / "candidate"
+            copy_project(source, destination)
+            self.assertTrue((destination / "main.py").is_file())
+            for folder in ("workspace", "runtime", "secrets", "credentials", ".venv"):
+                self.assertFalse((destination / folder).exists())
+            self.assertFalse((destination / ".env.local").exists())
 
 if __name__ == "__main__":
     unittest.main()
