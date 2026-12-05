@@ -35,7 +35,8 @@ def _repo_type(repo_root: Path, destination: Path, relative: str) -> str:
 
 def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
                       candidate_hash: str, candidate_id: str, skill_id: str,
-                      approved_by: str, evaluation: dict, manifest: dict) -> dict:
+                      approved_by: str, evaluation: dict, manifest: dict,
+                      expected_current_hash: str = "") -> dict:
     repo_root = Path(repository).expanduser().resolve()
     dest = Path(destination).expanduser().resolve()
     if not any(_is_within(dest, Path(root).expanduser().resolve()) for root in allowed_roots):
@@ -50,7 +51,7 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
     repo_type = _repo_type(repo_root, dest, relative)
     require_clean(repo_root)
     current_hash = sha256_tree(dest) if dest.is_dir() else "absent"
-    expected = manifest.get("base_hash", "")
+    expected = expected_current_hash or manifest.get("base_hash", "")
     if current_hash != expected:
         raise GitError(
             f"Destination baseline mismatch: candidate expects {expected or '(unspecified)'}, observed {current_hash}"
