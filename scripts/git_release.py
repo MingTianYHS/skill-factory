@@ -248,6 +248,9 @@ def rollback_release(*, release_path: Path, workspace_root: Path) -> dict:
         raise GitError("Release is not in a rollback-eligible state")
     repo_root = Path(release["repository_root"]).resolve()
     require_clean(repo_root)
+    current = get_status(repo_root)
+    if current.branch != release.get("base_branch"):
+        raise GitError("Switch to the original release branch before rollback")
     commit = release["release_commit"]
     run_git(repo_root, ["merge-base", "--is-ancestor", commit, "HEAD"])
     revert_sha = revert_commit(
