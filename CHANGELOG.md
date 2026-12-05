@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.0 — Git-Native lifecycle (in development)
+
+- Added shared Git operations with bounded commands, repository/Worktree discovery, explicit staging, fast-forward promotion, and revert support.
+- Added Git-native Skill release and rollback for standalone user Skill repositories and project-parent-managed Skills.
+- Added Factory Git Worktree candidate, validation, approval, promotion, and revert lifecycle.
+- Added read-only repository migration preflight and hash-verified v2.1 manifest migration.
+- Added direct-child user Skills Git management; parent-managed project Skills are not initialized as nested repositories.
+- Hardened content hashing for large files, Git metadata, nested repositories, symlinks, and runtime Workspace separation.
+- Added credential-like path checks and rejection of Git-ignored candidate files rather than force-adding them.
+- Added Windows/Linux CI for Python 3.10 and 3.12.
+- Production readiness remains gated on full diff review, migration rehearsal, and manual Windows + DSH Agent acceptance.
+
 ## 2.0.1
 
 - Fixed a locale-dependent `UnicodeDecodeError` in the installer test on Windows with a non-UTF-8 default encoding; the copied `SKILL.md` is now read as UTF-8 explicitly.
