@@ -29,7 +29,11 @@ def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=Fa
         kept_dirs = []
         for name in sorted(dirs):
             item = current_path / name
-            if name in git_names or name in runtime_dirs:
+            if name in git_names:
+                if current_path != root:
+                    raise ValueError(f"Nested Git metadata is not allowed in Skill content: {item}")
+                continue
+            if name in runtime_dirs:
                 continue
             if item.is_symlink():
                 if reject_symlinks:
@@ -38,7 +42,11 @@ def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=Fa
             kept_dirs.append(name)
         dirs[:] = kept_dirs
         for name in sorted(files):
-            if name in git_names or name in runtime_files or (exclude_runtime_data and name.endswith((".pyc", ".pyo"))):
+            if name in git_names:
+                if current_path != root:
+                    raise ValueError(f"Nested Git metadata is not allowed in Skill content: {current_path / name}")
+                continue
+            if name in runtime_files or (exclude_runtime_data and name.endswith((".pyc", ".pyo"))):
                 continue
             item = current_path / name
             try:
@@ -56,7 +64,10 @@ def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=Fa
 
 def sha256_tree(root, *, exclude_git_metadata=True, exclude_runtime_data=False):
     """Hash every regular file in a Skill tree; never silently omit large files."""
-    root = Path(root).expanduser().resolve()
+    raw_root = Path(root).expanduser()
+    if raw_root.is_symlink():
+        raise ValueError(f"Symlink root is not allowed: {raw_root}")
+    root = raw_root.resolve()
     h = hashlib.sha256()
     for item in iter_skill_files(root, exclude_git_metadata=exclude_git_metadata,
                                  exclude_runtime_data=exclude_runtime_data, reject_symlinks=True):
