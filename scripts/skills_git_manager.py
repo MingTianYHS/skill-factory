@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from common import iter_skill_files, utc_now
+from common import iter_skill_files, utc_now, has_symlink_component
 from git_ops import GitError, discover_repo, get_status, run_git
 
 
@@ -48,7 +48,10 @@ def main():
     status = sub.add_parser("status"); status.add_argument("--skill", required=True)
     commit = sub.add_parser("commit"); commit.add_argument("--skill", required=True); commit.add_argument("--message", required=True)
     args = parser.parse_args()
-    root = Path(args.root).expanduser().resolve()
+    raw_root = Path(args.root).expanduser()
+    if has_symlink_component(raw_root):
+        raise SystemExit("User Skills root contains a symlink component")
+    root = raw_root.resolve()
     if not root.is_dir():
         raise SystemExit(f"User Skills root does not exist: {root}")
 
