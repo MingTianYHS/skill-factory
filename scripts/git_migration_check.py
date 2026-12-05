@@ -68,6 +68,26 @@ def inspect_skill(path: Path, scope: str) -> dict:
     return item
 
 
+
+def skill_paths_for_root(root: Path, scope: str):
+    """Return only direct Skill children of the explicitly selected ownership root."""
+    root = Path(root).expanduser().resolve()
+    if scope == "user":
+        skill_root = root
+    else:
+        conventional = root / ".agents" / "skills"
+        if conventional.is_dir():
+            skill_root = conventional
+        elif root.name == "skills" and root.parent.name == ".agents":
+            skill_root = root
+        else:
+            return []
+    return [
+        child for child in sorted(skill_root.iterdir())
+        if child.is_dir() and not child.is_symlink() and (child / "SKILL.md").is_file()
+    ]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--user-root", action="append", default=[])
@@ -84,9 +104,8 @@ def main():
             records.append({"path": str(root), "scope": scope, "status": "blocked",
                             "checks": [{"name": "root_exists", "passed": False}]})
             continue
-        for child in sorted(root.iterdir()):
-            if child.is_dir() and (child / "SKILL.md").is_file():
-                records.append(inspect_skill(child, scope))
+        for child in skill_paths_for_root(root, scope):
+            records.append(inspect_skill(child, scope))
     report = {
         "schema_version": "2.1", "generated_at": utc_now(),
         "mode": "read_only_preflight", "source_modified": False,
