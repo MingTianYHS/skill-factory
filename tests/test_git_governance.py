@@ -100,5 +100,18 @@ class GitGovernanceTests(unittest.TestCase):
             self.assertEqual(result["status"], "ready_for_manual_review")
 
 
+
+    def test_workspace_placeholders_remain_tracked_but_runtime_files_are_ignored(self):
+        repository = Path(__file__).resolve().parents[1]
+        tracked = run_git(repository, ["ls-files", "--", "workspace"]).stdout.splitlines()
+        self.assertTrue(any(path.endswith(".gitkeep") for path in tracked))
+        runtime_file = repository / "workspace" / "ci-private-test.json"
+        runtime_file.write_text('{"private":true}', encoding="utf-8")
+        try:
+            ignored = run_git(repository, ["check-ignore", "--", "workspace/ci-private-test.json"])
+            self.assertTrue(ignored.stdout.strip())
+        finally:
+            runtime_file.unlink(missing_ok=True)
+
 if __name__ == "__main__":
     unittest.main()
