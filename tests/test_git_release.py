@@ -17,6 +17,7 @@ class GitReleaseTests(unittest.TestCase):
         target = root if relative == "." else root / relative
         target.mkdir(parents=True, exist_ok=True)
         (target / "SKILL.md").write_text("base\n", encoding="utf-8")
+        (root / ".gitignore").write_text("*.secret\n", encoding="utf-8")
         if relative != ".":
             (root / "project.txt").write_text("keep me\n", encoding="utf-8")
         run_git(root, ["add", "-A"])
@@ -28,6 +29,7 @@ class GitReleaseTests(unittest.TestCase):
         candidate.mkdir(parents=True)
         (candidate / "SKILL.md").write_text("candidate\n", encoding="utf-8")
         (candidate / "extra.txt").write_text("new content\n", encoding="utf-8")
+        (candidate / "approved.secret").write_text("explicitly approved candidate file\n", encoding="utf-8")
         base_hash = sha256_tree(destination)
         candidate_hash = sha256_tree(candidate)
         manifest = {"asset_id": "asset-test", "base_hash": base_hash}
@@ -52,6 +54,7 @@ class GitReleaseTests(unittest.TestCase):
         )
         self.assertEqual(release["status"], "released")
         self.assertEqual(sha256_tree(destination), candidate_hash)
+        self.assertTrue((destination / "approved.secret").is_file())
         return release, candidate_hash
 
     def test_standalone_skill_release_and_revert_preserve_later_commit(self):
@@ -80,6 +83,46 @@ class GitReleaseTests(unittest.TestCase):
             self.assertTrue(changed)
             self.assertTrue(all(x.startswith(".agents/skills/demo-skill/") for x in changed))
             self.assertEqual((root / "project.txt").read_text(encoding="utf-8"), "keep me\n")
+
+
+    def test_branch_change_after_approval_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "skill-repo"
+            destination = self.make_repo(root)
+            workspace = Path(td) / "factory-workspace"
+            candidate = workspace / "candidate"
+            candidate.mkdir(parents=True)
+            (candidate / "SKILL.md").write_text("new\n", encoding="utf-8")
+            candidate_hash = sha256_tree(candidate)
+            approval = approve_candidate(
+                repository=root, destination=destination, allowed_roots=[root],
+                candidate_hash=candidate_hash, candidate_id="PROP-3",
+                skill_id="demo-skill", approved_by="test",
+                evaluation={"status": "passed"}, manifest={"base_hash": sha256_tree(destination)},
+            )
+            run_git(root, ["switch", "-c", "different-target-branch"])
+            with self.assertRaises(Exception):
+                publish_candidate(
+                    repository=root, candidate_content=candidate,
+                    approval_path=workspace / "approval.json", approval=approval,
+                    skill_id="demo-skill", candidate_id="PROP-3",
+                    candidate_hash=candidate_hash, workspace_root=workspace,
+                )
+
+    def test_factory_repository_is_classified_explicitly(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "factory-repo"
+            destination = self.make_repo(root)
+            candidate = Path(td) / "candidate"
+            candidate.mkdir()
+            (candidate / "SKILL.md").write_text("factory candidate\n", encoding="utf-8")
+            approval = approve_candidate(
+                repository=root, destination=destination, allowed_roots=[root],
+                candidate_hash=sha256_tree(candidate), candidate_id="PROP-4",
+                skill_id="skill-factory", approved_by="test",
+                evaluation={"status": "passed"}, manifest={"base_hash": sha256_tree(destination)},
+            )
+            self.assertEqual(approval["repository_type"], "factory_repo")
 
     def test_dirty_repository_is_rejected_at_approval(self):
         with tempfile.TemporaryDirectory() as td:
