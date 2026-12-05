@@ -188,5 +188,45 @@ class GitReleaseTests(unittest.TestCase):
             self.assertEqual(rolled["status"], "rolled_back")
 
 
+
+    def test_project_skill_nested_repository_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "project"
+            destination = self.make_repo(root, ".agents/skills/demo-skill")
+            run_git(destination, ["init"])
+            run_git(destination, ["config", "user.name", "Test User"])
+            run_git(destination, ["config", "user.email", "test@example.invalid"])
+            run_git(destination, ["add", "-A"])
+            run_git(destination, ["commit", "-m", "nested repository"])
+            candidate = Path(td) / "candidate"
+            candidate.mkdir()
+            (candidate / "SKILL.md").write_text("candidate\n", encoding="utf-8")
+            candidate_hash = sha256_tree(candidate)
+            with self.assertRaisesRegex(Exception, "Project Skills must remain parent-managed"):
+                approve_candidate(
+                    repository=destination, destination=destination, allowed_roots=[root],
+                    candidate_hash=candidate_hash, candidate_id="PROP-NESTED",
+                    skill_id="demo-skill", approved_by="test",
+                    evaluation={"status": "passed", "candidate_hash": candidate_hash},
+                    manifest={"source_scope": "project", "base_hash": sha256_tree(destination)},
+                )
+
+    def test_user_skill_inside_parent_repository_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "project"
+            destination = self.make_repo(root, ".agents/skills/demo-skill")
+            candidate = Path(td) / "candidate"
+            candidate.mkdir()
+            (candidate / "SKILL.md").write_text("candidate\n", encoding="utf-8")
+            candidate_hash = sha256_tree(candidate)
+            with self.assertRaisesRegex(Exception, "User Skills inside a parent repository"):
+                approve_candidate(
+                    repository=root, destination=destination, allowed_roots=[root],
+                    candidate_hash=candidate_hash, candidate_id="PROP-USER-PARENT",
+                    skill_id="demo-skill", approved_by="test",
+                    evaluation={"status": "passed", "candidate_hash": candidate_hash},
+                    manifest={"source_scope": "user", "base_hash": sha256_tree(destination)},
+                )
+
 if __name__ == "__main__":
     unittest.main()
