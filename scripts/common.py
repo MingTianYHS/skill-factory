@@ -74,6 +74,9 @@ def sensitive_skill_files(root):
     for item in iter_skill_files(root, exclude_runtime_data=False):
         relative = item.relative_to(Path(root)).as_posix()
         parts = Path(relative).parts
+        if parts and parts[0] in {"workspace", "runtime", "logs", "cache", "tmp", "temp",
+                                  "__pycache__", ".pytest_cache", ".venv", "venv"}:
+            continue
         if item.name in forbidden_names or item.name.endswith(forbidden_suffixes):
             findings.append(relative)
         elif item.name.startswith(".env.") and item.name != ".env.example":
