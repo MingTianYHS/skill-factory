@@ -42,9 +42,35 @@ def main():
                 if p.is_file():
                     dest=target/p.relative_to(src); dest.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(p,dest)
         digest=sha256_tree(target)
-        manifest={"schema_version":"2.0","skill_id":sid,"version_id":"baseline","current_version_id":"baseline",
+        repo_root = None
+        repo_type = "unmanaged_skill"
+        repo_head = None
+        relative_path = None
+        try:
+            from git_ops import discover_repo, get_status
+            repo_info = discover_repo(src)
+            repo_root = str(repo_info.root)
+            repo_head = get_status(repo_info.root).head
+            relative_path = src.resolve().relative_to(repo_info.root).as_posix()
+            if source_scope == "user" and src.resolve() == repo_info.root:
+                repo_type = "user_skill_repo"
+            elif source_scope == "project":
+                repo_type = "project_parent_repo"
+            elif sid == "skill-factory":
+                repo_type = "factory_repo"
+        except Exception:
+            pass
+        import hashlib
+        asset_seed = f"{source_scope}\\0{str(src.resolve()).casefold()}".encode("utf-8")
+        asset_id = "asset-" + hashlib.sha256(asset_seed).hexdigest()[:20]
+        imported_at = utc_now()
+        manifest={"schema_version":"2.1","asset_id":asset_id,"skill_id":sid,"version_id":"baseline","current_version_id":"baseline",
                   "current_version_hash":digest,"source_path":str(src),"source_scope":source_scope,
-                  "imported_at":utc_now(),"content_hash":digest,
+                  "source":{"path":str(src),"scope":source_scope,"repository_root":repo_root,
+                            "repository_type":repo_type,"relative_path":relative_path,"commit":repo_head,
+                            "remote_url":None,"imported_at":imported_at},
+                  "source_hash":digest,"hash_algorithm":"sha256-tree-v2",
+                  "imported_at":imported_at,"content_hash":digest,
                   "files":sorted(p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file())}
         write_json(parent/"manifest.json",manifest)
         # Link the imported baseline to the canonical Registry when it has been initialized.
