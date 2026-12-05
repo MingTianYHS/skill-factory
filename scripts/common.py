@@ -10,12 +10,36 @@ def sha256_file(path):
         for chunk in iter(lambda:f.read(1024*1024),b""): h.update(chunk)
     return h.hexdigest()
 
-def sha256_tree(root, max_file_bytes=5*1024*1024):
-    root=Path(root); h=hashlib.sha256()
-    for p in sorted(x for x in root.rglob("*") if x.is_file() and not x.is_symlink()):
-        if p.stat().st_size > max_file_bytes: continue
-        rel=p.relative_to(root).as_posix()
-        h.update(rel.encode()); h.update(b"\0"); h.update(sha256_file(p).encode())
+def sha256_tree(root, *, exclude_dirs=(".git",)):
+    """Hash every regular file; reject symlinks instead of silently omitting them."""
+    import os
+    root = Path(root)
+    if root.is_symlink():
+        raise ValueError(f"Symlink root is not allowed: {root}")
+    if not root.is_dir():
+        raise ValueError(f"Hash root is not a directory: {root}")
+    excluded = set(exclude_dirs)
+    h = hashlib.sha256()
+    for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
+        current_path = Path(current)
+        kept_dirs = []
+        for name in sorted(dirs):
+            item = current_path / name
+            if name in excluded and current_path == root:
+                continue
+            if item.is_symlink():
+                raise ValueError(f"Symlink is not allowed in hashed tree: {item}")
+            kept_dirs.append(name)
+        dirs[:] = kept_dirs
+        for name in sorted(files):
+            item = current_path / name
+            if item.is_symlink():
+                raise ValueError(f"Symlink is not allowed in hashed tree: {item}")
+            if not item.is_file():
+                raise ValueError(f"Non-regular file is not allowed in hashed tree: {item}")
+            rel = item.relative_to(root).as_posix()
+            h.update(rel.encode("utf-8")); h.update(bytes([0]))
+            h.update(sha256_file(item).encode("ascii"))
     return h.hexdigest()
 
 def safe_id(value):
