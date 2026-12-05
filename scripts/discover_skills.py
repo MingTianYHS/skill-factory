@@ -1,11 +1,31 @@
 #!/usr/bin/env python3
 """Read-only, one-level discovery of DSH-compatible Skill roots."""
-import argparse,json,sys
+import argparse,json,sys,hashlib
 from pathlib import Path
 from common import utc_now,sha256_tree,sha256_file,safe_id,write_json,parse_frontmatter,iter_skill_files
 from dsh_roots import roots
 
 ROOT=Path(__file__).resolve().parent.parent
+
+
+def repository_metadata(path, scope, name):
+    try:
+        from git_ops import discover_repo, get_status
+        from git_ops import GitError
+        info = discover_repo(path)
+        status = get_status(info.root)
+        if name.casefold() == "skill-factory":
+            repo_type = "factory_repo"
+        elif scope == "user" and info.root == Path(path).resolve():
+            repo_type = "user_skill_repo"
+        elif scope == "project":
+            repo_type = "project_parent_repo"
+        else:
+            repo_type = "unmanaged_skill"
+        relative = Path(path).resolve().relative_to(info.root).as_posix()
+        return str(info.root), repo_type, status.head, relative
+    except Exception:
+        return None, "unmanaged_skill", None, None
 
 def inspect(path,root,provider):
     if path.is_symlink(): return None
@@ -37,10 +57,16 @@ def inspect(path,root,provider):
     else:
         files=[path.name]; digest=sha256_file(skill_file)
     scope = "user" if provider.startswith("user-") else "project" if provider.startswith("project-") else "custom"
-    return {"skill_id":safe_id(name),"name":name,"description":meta.get("description",""),
-            "source_path":str(path.resolve()),"source_root":str(root.resolve()),
+    source_path = path.resolve()
+    asset_seed = f"{scope}\\0{str(source_path).casefold()}".encode("utf-8")
+    asset_id = "asset-" + hashlib.sha256(asset_seed).hexdigest()[:20]
+    repo_root, repo_type, repo_head, relative_path = repository_metadata(package, scope, name)
+    return {"asset_id":asset_id,"skill_id":safe_id(name),"name":name,"description":meta.get("description",""),
+            "source_path":str(source_path),"source_root":str(root.resolve()),
             "provider":provider,"scope":scope,"package_type":kind,"status":"discovered",
-            "content_hash":digest,"files":files,"warnings":warnings,"discovered_at":utc_now()}
+            "source_hash":digest,"content_hash":digest,"hash_algorithm":"sha256-tree-v2",
+            "repository_root":repo_root,"repository_type":repo_type,"repo_head":repo_head,
+            "relative_path":relative_path,"files":files,"warnings":warnings,"discovered_at":utc_now()}
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
