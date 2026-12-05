@@ -94,7 +94,7 @@ class GitGovernanceTests(unittest.TestCase):
             run_git(root, ["add", "-A"])
             run_git(root, ["commit", "-m", "initial"])
             found = skill_paths_for_root(root, "project")
-            self.assertEqual(found, [skill])
+            self.assertEqual([p.resolve() for p in found], [skill.resolve()])
             result = inspect_skill(found[0], "project")
             self.assertEqual(result["recommended_repository_type"], "project_parent_repo")
             self.assertEqual(result["status"], "ready_for_manual_review")
