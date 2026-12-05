@@ -29,7 +29,6 @@ class GitReleaseTests(unittest.TestCase):
         candidate.mkdir(parents=True)
         (candidate / "SKILL.md").write_text("candidate\n", encoding="utf-8")
         (candidate / "extra.txt").write_text("new content\n", encoding="utf-8")
-        (candidate / "approved.secret").write_text("explicitly approved candidate file\n", encoding="utf-8")
         base_hash = sha256_tree(destination)
         candidate_hash = sha256_tree(candidate)
         manifest = {"asset_id": "asset-test", "base_hash": base_hash}
@@ -54,7 +53,6 @@ class GitReleaseTests(unittest.TestCase):
         )
         self.assertEqual(release["status"], "released")
         self.assertEqual(sha256_tree(destination), candidate_hash)
-        self.assertTrue((destination / "approved.secret").is_file())
         return release, candidate_hash
 
     def test_standalone_skill_release_and_revert_preserve_later_commit(self):
@@ -140,6 +138,34 @@ class GitReleaseTests(unittest.TestCase):
                     skill_id="demo-skill", approved_by="test",
                     evaluation={"status": "passed"}, manifest={"base_hash": sha256_tree(destination)},
                 )
+
+    def test_git_ignored_candidate_file_is_rejected_not_force_added(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "skill-repo"
+            destination = self.make_repo(root)
+            workspace = Path(td) / "factory-workspace"
+            candidate = workspace / "managed" / "demo-skill" / "candidates" / "PROP-IGNORED" / "content"
+            candidate.mkdir(parents=True)
+            (candidate / "SKILL.md").write_text("candidate\n", encoding="utf-8")
+            (candidate / "credentials.secret").write_text("must not enter Git\n", encoding="utf-8")
+            candidate_hash = sha256_tree(candidate)
+            approval = approve_candidate(
+                repository=root, destination=destination, allowed_roots=[root],
+                candidate_hash=candidate_hash, candidate_id="PROP-IGNORED",
+                skill_id="demo-skill", approved_by="test",
+                evaluation={"status": "passed"}, manifest={"base_hash": sha256_tree(destination)},
+            )
+            approval_path = candidate.parent / "approval.json"
+            write_json(approval_path, approval)
+            head_before = run_git(root, ["rev-parse", "HEAD"]).stdout.strip()
+            with self.assertRaisesRegex(Exception, "Git-ignored file"):
+                publish_candidate(
+                    repository=root, candidate_content=candidate, approval_path=approval_path,
+                    approval=approval, skill_id="demo-skill", candidate_id="PROP-IGNORED",
+                    candidate_hash=candidate_hash, workspace_root=workspace,
+                )
+            self.assertEqual(run_git(root, ["rev-parse", "HEAD"]).stdout.strip(), head_before)
+            self.assertNotIn("credentials.secret", run_git(root, ["ls-files"]).stdout.splitlines())
 
 
 if __name__ == "__main__":
