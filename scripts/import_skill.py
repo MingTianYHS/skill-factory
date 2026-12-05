@@ -2,7 +2,7 @@
 """Copy a Skill into an immutable managed baseline; never edits the source."""
 import argparse,json,shutil
 from pathlib import Path
-from common import sha256_tree,safe_id,utc_now,write_json,is_within,has_symlink_component
+from common import sha256_tree,safe_id,utc_now,write_json,is_within,has_symlink_component,iter_skill_files
 
 ROOT=Path(__file__).resolve().parent.parent
 def main():
@@ -22,7 +22,7 @@ def main():
         source_files=[src]
     elif src.is_dir() and (src/"SKILL.md").is_file():
         name=a.skill_id or src.name
-        source_files=[p for p in src.rglob("*") if ".git" not in p.relative_to(src).parts]
+        source_files=list(iter_skill_files(src))
     else: raise SystemExit("Expected a Skill directory containing SKILL.md or a SKILL.md file")
     total=0
     for p in source_files:
