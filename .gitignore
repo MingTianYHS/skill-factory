@@ -6,7 +6,9 @@ __pycache__/
 venv/
 
 # Runtime and generated state
-workspace/
+workspace/**
+!workspace/**/
+!workspace/**/.gitkeep
 runtime/
 logs/
 cache/
