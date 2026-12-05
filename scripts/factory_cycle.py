@@ -8,7 +8,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
-from common import sha256_file, sha256_tree, utc_now, write_json, append_jsonl, has_symlink_component, safe_component
+from common import sha256_file, sha256_tree, utc_now, write_json, append_jsonl, has_symlink_component, safe_component, iter_skill_files
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE = ROOT / "workspace"
@@ -21,8 +21,11 @@ def project_hash(root: Path) -> str:
 
 def reject_symlinks(root: Path):
     if root.is_symlink(): raise SystemExit(f"Symlink not allowed in Factory package: {root}")
-    for item in root.rglob("*"):
-        if item.is_symlink(): raise SystemExit(f"Symlink not allowed in Factory package: {item}")
+    try:
+        for _ in iter_skill_files(root, exclude_runtime_data=True):
+            pass
+    except ValueError as exc:
+        raise SystemExit(f"Unsafe Factory source tree: {exc}") from exc
 
 def copy_project(source: Path, dest: Path):
     reject_symlinks(source)
