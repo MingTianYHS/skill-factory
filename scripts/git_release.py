@@ -22,9 +22,9 @@ def _existing_ancestor(path: Path) -> Path:
     return current
 
 
-def _repo_type(repo_root: Path, destination: Path, relative: str) -> str:
+def _repo_type(repo_root: Path, destination: Path, relative: str, skill_id: str) -> str:
     if destination.resolve() == repo_root.resolve():
-        return "user_skill_repo"
+        return "factory_repo" if skill_id == "skill-factory" else "user_skill_repo"
     parts = PurePosixPath(relative).parts
     if len(parts) >= 3 and parts[:2] == (".agents", "skills"):
         return "project_parent_repo"
@@ -48,7 +48,7 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
         relative = "."
     else:
         relative = resolve_managed_path(repo_root, dest)
-    repo_type = _repo_type(repo_root, dest, relative)
+    repo_type = _repo_type(repo_root, dest, relative, skill_id)
     require_clean(repo_root)
     current_hash = sha256_tree(dest) if dest.is_dir() else "absent"
     expected = expected_current_hash or manifest.get("base_hash", "")
@@ -70,6 +70,7 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
         "repository_type": repo_type,
         "target_relative_path": relative,
         "base_commit": status.head,
+        "base_branch": status.branch,
         "expected_worktree_state": "clean",
         "expected_current_hash": current_hash,
         "approved_by": approved_by,
@@ -133,8 +134,8 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
     status = get_status(repo_root)
     if status.branch == "(detached)":
         raise GitError("Cannot promote into a detached HEAD")
-    if status.head != approval.get("base_commit"):
-        raise GitError("Repository HEAD changed after approval; re-evaluate and approve again")
+    if status.head != approval.get("base_commit") or status.branch != approval.get("base_branch"):
+        raise GitError("Repository branch or HEAD changed after approval; re-evaluate and approve again")
     require_clean(repo_root)
     relative = approval["target_relative_path"]
     release_id = "REL-" + uuid.uuid4().hex[:12]
@@ -146,7 +147,7 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
     try:
         _copy_candidate_into_worktree(Path(candidate_content).resolve(), target,
                                       repository_root=worktree)
-        stage_paths(worktree, [relative], allow_repo_root=(relative == "."))
+        stage_paths(worktree, [relative], allow_repo_root=(relative == "."), force_ignored=True)
         staged = run_git(worktree, ["diff", "--cached", "--name-only"]).stdout.splitlines()
         if not staged:
             raise GitError("Candidate produces no Git changes; refusing an empty release")
@@ -165,6 +166,7 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
             "candidate_id": candidate_id, "approval_id": approval["approval_id"],
             "repository_root": str(repo_root), "repository_type": approval["repository_type"],
             "target_relative_path": relative, "base_commit": approval["base_commit"],
+            "base_branch": approval["base_branch"],
             "release_commit": commit, "release_branch": branch,
             "candidate_hash": candidate_hash, "approved_by": approval["approved_by"],
             "released_at": utc_now(), "status": "promoting",
