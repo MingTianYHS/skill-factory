@@ -5,7 +5,7 @@ import shutil
 import uuid
 from pathlib import Path, PurePosixPath
 
-from common import sha256_tree, iter_skill_files, utc_now, write_json, append_jsonl
+from common import sha256_tree, iter_skill_files, utc_now, write_json, append_jsonl, has_symlink_component
 from git_ops import (
     GitError, discover_repo, get_status, require_clean, resolve_managed_path,
     create_worktree, reject_ignored_paths, stage_paths, run_git, create_commit, merge_ff,
@@ -38,8 +38,12 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
                       approved_by: str, evaluation: dict, manifest: dict,
                       expected_current_hash: str = "") -> dict:
     repo_root = Path(repository).expanduser().resolve()
-    dest = Path(destination).expanduser().resolve()
-    if not any(_is_within(dest, Path(root).expanduser().resolve()) for root in allowed_roots):
+    raw_dest = Path(destination).expanduser()
+    if has_symlink_component(raw_dest):
+        raise GitError("Destination path contains a symlink component")
+    dest = raw_dest.resolve()
+    allowed_roots = [Path(root).expanduser().resolve() for root in allowed_roots]
+    if not any(_is_within(dest, root) for root in allowed_roots):
         raise GitError("Destination is outside all explicitly allowed roots")
     info = discover_repo(_existing_ancestor(dest))
     if info.root != repo_root:
@@ -68,6 +72,8 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
         "candidate_hash": candidate_hash,
         "repository_root": str(repo_root),
         "repository_type": repo_type,
+        "allowed_roots": [str(root) for root in allowed_roots],
+        "destination": str(dest),
         "target_relative_path": relative,
         "base_commit": status.head,
         "base_branch": status.branch,
@@ -137,9 +143,25 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
     if status.head != approval.get("base_commit") or status.branch != approval.get("base_branch"):
         raise GitError("Repository branch or HEAD changed after approval; re-evaluate and approve again")
     require_clean(repo_root)
-    relative = approval["target_relative_path"]
+    relative = approval.get("target_relative_path")
+    if not isinstance(relative, str) or not relative:
+        raise GitError("Approval has no valid managed target path")
+    resolved_relative = resolve_managed_path(
+        repo_root, Path(relative), allow_repo_root=(relative == ".")
+    )
+    if resolved_relative != relative:
+        raise GitError("Approval target path is not in canonical repository-relative form")
+    destination = repo_root if relative == "." else repo_root.joinpath(*PurePosixPath(relative).parts)
+    if approval.get("destination") != str(destination):
+        raise GitError("Approval destination no longer matches its repository-relative target")
+    allowed_roots = [Path(x).resolve() for x in approval.get("allowed_roots", [])]
+    if not allowed_roots or not any(_is_within(destination, root) for root in allowed_roots):
+        raise GitError("Approved destination is outside its recorded allowed roots")
+    if _repo_type(repo_root, destination, relative, skill_id) != approval.get("repository_type"):
+        raise GitError("Approval repository ownership classification changed")
     release_id = "REL-" + uuid.uuid4().hex[:12]
     branch = f"sf/release/{skill_id}/{candidate_id}/{release_id.lower()}"
+    run_git(repo_root, ["check-ref-format", "--branch", branch])
     worktree_root = Path(workspace_root).expanduser().resolve() / "releases" / "worktrees"
     worktree = worktree_root / release_id
     create_worktree(repo_root, worktree, branch, approval["base_commit"])
