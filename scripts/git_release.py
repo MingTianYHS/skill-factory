@@ -145,12 +145,25 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
     create_worktree(repo_root, worktree, branch, approval["base_commit"])
     target = worktree if relative == "." else worktree.joinpath(*PurePosixPath(relative).parts)
     try:
-        _copy_candidate_into_worktree(Path(candidate_content).resolve(), target,
-                                      repository_root=worktree)
+        candidate_source = Path(candidate_content).resolve()
         candidate_paths = []
-        for item in iter_skill_files(target):
-            item_relative = item.relative_to(target).as_posix()
+        for item in iter_skill_files(candidate_source):
+            item_relative = item.relative_to(candidate_source).as_posix()
             candidate_paths.append(item_relative if relative == "." else f"{relative}/{item_relative}")
+            parts = PurePosixPath(item_relative).parts
+            name = item.name
+            if name in {".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}:
+                raise GitError(f"Sensitive candidate file is not allowed in a Git release: {item_relative}")
+            if name.endswith((".pem", ".key", ".p12", ".pfx", ".token")):
+                raise GitError(f"Sensitive candidate file is not allowed in a Git release: {item_relative}")
+            if name.startswith(".env.") and name != ".env.example":
+                raise GitError(f"Environment secret file is not allowed in a Git release: {item_relative}")
+            if any(part in {"secrets", "credentials"} for part in parts):
+                raise GitError(f"Sensitive candidate directory is not allowed in a Git release: {item_relative}")
+        # Check the baseline ignore rules before candidate replacement can remove
+        # or modify the repository's .gitignore files.
+        reject_ignored_paths(worktree, candidate_paths)
+        _copy_candidate_into_worktree(candidate_source, target, repository_root=worktree)
         reject_ignored_paths(worktree, candidate_paths)
         stage_paths(worktree, [relative], allow_repo_root=(relative == "."))
         staged = run_git(worktree, ["diff", "--cached", "--name-only"]).stdout.splitlines()
