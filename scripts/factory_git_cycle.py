@@ -59,7 +59,7 @@ def _hash_json(data: dict) -> str:
 
 def _validate_sensitive_paths(worktree: Path) -> None:
     forbidden_suffixes = (".pem", ".key", ".p12", ".pfx", ".token")
-    forbidden_names = {".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}
+    forbidden_names = {".env", "id_rsa", "id_ed25519", "known_hosts", "authorized_keys", "credentials.json", "secrets.json"}
     for path in iter_skill_files(
         worktree, exclude_runtime_data=False,
         exclude_dirs={"workspace", "runtime", "logs", "cache", "tmp", "temp",
@@ -75,7 +75,7 @@ def _validate_sensitive_paths(worktree: Path) -> None:
             raise GitError(f"Sensitive file must not enter a Factory source commit: {rel}")
         if name.startswith(".env.") and name != ".env.example":
             raise GitError(f"Environment secret file must not enter a Factory source commit: {rel}")
-        if any(part in {"secrets", "credentials"} for part in parts):
+        if any(part in {"secrets", "credentials", ".ssh"} for part in parts):
             raise GitError(f"Sensitive directory must not enter a Factory source commit: {rel}")
 
 
