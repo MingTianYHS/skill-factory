@@ -180,15 +180,36 @@ def create_worktree(repo: Path, path: Path, branch: str, base: str = "HEAD") -> 
     run_git(repo, ["worktree", "add", "-b", branch, str(destination), base])
 
 
-def stage_paths(repo: Path, paths: Sequence[str], *, allow_repo_root: bool = False,
-                force_ignored: bool = False) -> None:
+def reject_ignored_paths(repo: Path, paths: Sequence[str]) -> None:
+    """Reject candidate files excluded by Git ignore rules; never force-add secrets."""
+    import subprocess
+    executable = _git_executable()
+    root = Path(repo).expanduser().resolve()
+    env = os.environ.copy()
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX"):
+        env.pop(key, None)
+    for path in paths:
+        safe = resolve_managed_path(root, Path(path), allow_repo_root=False)
+        try:
+            result = subprocess.run(
+                [executable, "-C", str(root), "check-ignore", "--no-index", "-q", "--", safe],
+                cwd=root, text=True, capture_output=True, timeout=15, shell=False, env=env,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise GitError(f"Timed out checking Git ignore rules for {safe}") from exc
+        if result.returncode == 0:
+            raise GitError(f"Candidate contains a Git-ignored file; refusing to force-add it: {safe}")
+        if result.returncode != 1:
+            raise GitError(f"Unable to evaluate Git ignore rules for {safe}: {result.stderr.strip()}")
+
+
+def stage_paths(repo: Path, paths: Sequence[str], *, allow_repo_root: bool = False) -> None:
     if not paths:
         raise GitError("At least one explicit path is required for staging")
     safe = [resolve_managed_path(repo, Path(path), allow_repo_root=allow_repo_root) for path in paths]
-    args = ["add", "-A"]
-    if force_ignored:
-        args.append("-f")
-    run_git(repo, [*args, "--", *safe])
+    run_git(repo, ["add", "-A", "--", *safe])
 
 
 def create_commit(repo: Path, message: str) -> str:
