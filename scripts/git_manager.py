@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from git_ops import GitError, discover_repo, get_status, run_git
+from common import sensitive_skill_files
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,6 +60,10 @@ def main():
         status = get_status(info.root)
         print(f"Repository: {info.root}\nBranch: {status.branch}\nHEAD: {status.head}\nWorkspace tracked: 0")
         return
+
+    sensitive = sensitive_skill_files(ROOT)
+    if sensitive:
+        raise SystemExit("Sensitive paths must be removed from the Factory source tree before commit:\n" + "\n".join(sensitive))
 
     staged_before = run_git(info.root, ["diff", "--cached", "--name-only"]).stdout.splitlines()
     unsafe_pre_staged = [p for p in staged_before if not any(p == root or p.startswith(root.rstrip("/") + "/") for root in SAFE)]
