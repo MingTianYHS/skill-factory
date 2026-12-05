@@ -5,7 +5,7 @@ import json
 import shutil
 import uuid
 from pathlib import Path
-from common import safe_id, sha256_tree, sha256_file, utc_now, write_json, append_jsonl, is_within, has_symlink_component, safe_component, iter_skill_files
+from common import safe_id, sha256_tree, sha256_file, utc_now, write_json, append_jsonl, is_within, has_symlink_component, safe_component, iter_skill_files, sensitive_skill_files
 ROOT = Path(__file__).resolve().parent.parent
 
 def main():
@@ -42,6 +42,9 @@ def main():
         if source.name != "SKILL.md": raise SystemExit("Single-file source must be SKILL.md")
         files = [source]
     elif (source / "SKILL.md").is_file():
+        sensitive = sensitive_skill_files(source)
+        if sensitive:
+            raise SystemExit("Refusing to snapshot credential-like Skill paths:\n" + "\n".join(sensitive))
         files = list(iter_skill_files(source, exclude_runtime_data=(a.skill_id == "skill-factory")))
     else: raise SystemExit("Source must be a Skill directory or SKILL.md")
     total_size = 0
