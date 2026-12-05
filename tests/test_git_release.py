@@ -167,6 +167,20 @@ class GitReleaseTests(unittest.TestCase):
             self.assertEqual(run_git(root, ["rev-parse", "HEAD"]).stdout.strip(), head_before)
             self.assertNotIn("credentials.secret", run_git(root, ["ls-files"]).stdout.splitlines())
 
+    def test_rollback_requires_original_release_branch(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "skill-repo"
+            destination = self.make_repo(root)
+            workspace = Path(td) / "factory-workspace"
+            release, _ = self.run_release(root, destination, workspace)
+            run_git(root, ["switch", "-c", "another-branch"])
+            record_path = workspace / "releases" / f"{release['release_id']}.json"
+            with self.assertRaisesRegex(Exception, "original release branch"):
+                rollback_release(release_path=record_path, workspace_root=workspace)
+            run_git(root, ["switch", "main"])
+            rolled = rollback_release(release_path=record_path, workspace_root=workspace)
+            self.assertEqual(rolled["status"], "rolled_back")
+
 
 if __name__ == "__main__":
     unittest.main()
