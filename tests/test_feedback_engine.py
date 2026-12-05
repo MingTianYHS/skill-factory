@@ -202,4 +202,20 @@ class FeedbackEngineTests(unittest.TestCase):
             self.assertEqual(record["files"], ["SKILL.md"])
             self.assertEqual(record["content_hash"], record["source_hash"])
 
+
+    def test_import_refuses_credential_like_skill_files(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "sample"
+            source.mkdir()
+            (source / "SKILL.md").write_text("---\nname: sample\n---\n# Sample\n", encoding="utf-8")
+            (source / ".env.local").write_text("secret\n", encoding="utf-8")
+            workspace = root / "workspace" / "managed"
+            result = self.run_script(
+                "import_skill.py", "--source", source, "--allowed-root", root,
+                "--workspace", workspace, expected=1,
+            )
+            self.assertIn("credential-like Skill paths", result.stderr)
+            self.assertFalse((workspace / "sample").exists())
+
 if __name__ == "__main__": unittest.main()
