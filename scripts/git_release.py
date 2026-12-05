@@ -37,6 +37,8 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
                       candidate_hash: str, candidate_id: str, skill_id: str,
                       approved_by: str, evaluation: dict, manifest: dict,
                       expected_current_hash: str = "") -> dict:
+    if evaluation.get("status") != "passed" or evaluation.get("candidate_hash") != candidate_hash:
+        raise GitError("Git release approval requires a passing evaluation for the exact candidate hash")
     repo_root = Path(repository).expanduser().resolve()
     raw_dest = Path(destination).expanduser()
     if has_symlink_component(raw_dest):
@@ -45,6 +47,8 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
     allowed_roots = [Path(root).expanduser().resolve() for root in allowed_roots]
     if not any(_is_within(dest, root) for root in allowed_roots):
         raise GitError("Destination is outside all explicitly allowed roots")
+    if dest.exists() and not dest.is_dir():
+        raise GitError("Existing Git release destination must be a directory")
     info = discover_repo(_existing_ancestor(dest))
     if info.root != repo_root:
         raise GitError(f"Destination resolves to {info.root}, not the requested repository {repo_root}")
@@ -131,6 +135,8 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
     repo_root = Path(repository).expanduser().resolve()
     if approval.get("repository_root") != str(repo_root):
         raise GitError("Approval repository does not match the requested repository")
+    if approval.get("skill_id") != skill_id or approval.get("candidate_id") != candidate_id:
+        raise GitError("Approval Skill/candidate identity does not match the requested release")
     if approval.get("candidate_hash") != candidate_hash:
         raise GitError("Candidate hash differs from the approved hash")
     if approval.get("status") != "approved":
