@@ -59,6 +59,10 @@ def run_git(repo: Path, args: Sequence[str], *, timeout: int = 60) -> GitResult:
     command = (_git_executable(), "-C", str(root), *map(str, args))
     env = os.environ.copy()
     env["GIT_TERMINAL_PROMPT"] = "0"
+    # Prevent ambient repository/index overrides from redirecting commands.
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX"):
+        env.pop(key, None)
     try:
         completed = subprocess.run(
             command, cwd=root, text=True, capture_output=True,
@@ -96,12 +100,15 @@ def get_status(repo: Path) -> GitStatus:
     staged = any(line[0] not in " ?" for line in lines)
     untracked = any(line.startswith("??") for line in lines)
     tracked_dirty = any(line.startswith("??") is False for line in lines)
-    upstream_result = subprocess.run(
-        [_git_executable(), "-C", str(Path(repo).resolve()), "rev-parse",
-         "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
-        text=True, capture_output=True, timeout=15, shell=False
-    )
-    upstream = upstream_result.stdout.strip() if upstream_result.returncode == 0 else None
+    try:
+        upstream_result = subprocess.run(
+            [_git_executable(), "-C", str(Path(repo).resolve()), "rev-parse",
+             "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
+            text=True, capture_output=True, timeout=15, shell=False
+        )
+        upstream = upstream_result.stdout.strip() if upstream_result.returncode == 0 else None
+    except subprocess.TimeoutExpired:
+        raise GitError("Timed out while reading the repository upstream")
     ahead = behind = 0
     if upstream:
         counts = run_git(repo, ["rev-list", "--left-right", "--count",
@@ -160,11 +167,15 @@ def create_worktree(repo: Path, path: Path, branch: str, base: str = "HEAD") -> 
     run_git(repo, ["worktree", "add", "-b", branch, str(destination), base])
 
 
-def stage_paths(repo: Path, paths: Sequence[str], *, allow_repo_root: bool = False) -> None:
+def stage_paths(repo: Path, paths: Sequence[str], *, allow_repo_root: bool = False,
+                force_ignored: bool = False) -> None:
     if not paths:
         raise GitError("At least one explicit path is required for staging")
     safe = [resolve_managed_path(repo, Path(path), allow_repo_root=allow_repo_root) for path in paths]
-    run_git(repo, ["add", "-A", "--", *safe])
+    args = ["add", "-A"]
+    if force_ignored:
+        args.append("-f")
+    run_git(repo, [*args, "--", *safe])
 
 
 def create_commit(repo: Path, message: str) -> str:
@@ -181,9 +192,17 @@ def merge_ff(repo: Path, branch: str) -> str:
 
 
 def revert_commit(repo: Path, commit: str, message: str | None = None) -> str:
-    if message:
-        run_git(repo, ["revert", "--no-commit", commit])
-        run_git(repo, ["commit", "-m", message])
-    else:
-        run_git(repo, ["revert", "--no-edit", commit])
+    try:
+        if message:
+            run_git(repo, ["revert", "--no-commit", commit])
+            run_git(repo, ["commit", "-m", message])
+        else:
+            run_git(repo, ["revert", "--no-edit", commit])
+    except GitError:
+        # Do not leave the user's repository stuck in a half-completed revert.
+        try:
+            run_git(repo, ["revert", "--abort"])
+        except GitError:
+            pass
+        raise
     return run_git(repo, ["rev-parse", "HEAD"]).stdout.strip()
