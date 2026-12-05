@@ -22,10 +22,24 @@ def _existing_ancestor(path: Path) -> Path:
     return current
 
 
-def _repo_type(repo_root: Path, destination: Path, relative: str, skill_id: str) -> str:
-    if destination.resolve() == repo_root.resolve():
-        return "factory_repo" if skill_id == "skill-factory" else "user_skill_repo"
+def _repo_type(repo_root: Path, destination: Path, relative: str,
+               skill_id: str, scope: str = "") -> str:
+    is_repo_root = destination.resolve() == repo_root.resolve()
     parts = PurePosixPath(relative).parts
+    if skill_id == "skill-factory" and is_repo_root:
+        return "factory_repo"
+    if scope == "project":
+        if is_repo_root:
+            raise GitError("Project Skills must remain parent-managed; nested Skill repositories are prohibited")
+        if len(parts) >= 3 and parts[:2] == (".agents", "skills"):
+            return "project_parent_repo"
+        raise GitError("Project Skill Git releases must target a direct Skill under .agents/skills")
+    if scope == "user":
+        if is_repo_root:
+            return "user_skill_repo"
+        raise GitError("User Skills inside a parent repository cannot be initialized or released as nested repositories")
+    if is_repo_root:
+        return "user_skill_repo"
     if len(parts) >= 3 and parts[:2] == (".agents", "skills"):
         return "project_parent_repo"
     raise GitError(
@@ -56,7 +70,8 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
         relative = "."
     else:
         relative = resolve_managed_path(repo_root, dest)
-    repo_type = _repo_type(repo_root, dest, relative, skill_id)
+    source_scope = manifest.get("source_scope") or (manifest.get("source") or {}).get("scope") or ""
+    repo_type = _repo_type(repo_root, dest, relative, skill_id, source_scope)
     require_clean(repo_root)
     current_hash = sha256_tree(dest) if dest.is_dir() else "absent"
     expected = expected_current_hash or manifest.get("base_hash", "")
@@ -76,6 +91,7 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
         "candidate_hash": candidate_hash,
         "repository_root": str(repo_root),
         "repository_type": repo_type,
+        "source_scope": source_scope,
         "allowed_roots": [str(root) for root in allowed_roots],
         "destination": str(dest),
         "target_relative_path": relative,
@@ -163,7 +179,7 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
     allowed_roots = [Path(x).resolve() for x in approval.get("allowed_roots", [])]
     if not allowed_roots or not any(_is_within(destination, root) for root in allowed_roots):
         raise GitError("Approved destination is outside its recorded allowed roots")
-    if _repo_type(repo_root, destination, relative, skill_id) != approval.get("repository_type"):
+    if _repo_type(repo_root, destination, relative, skill_id, approval.get("source_scope", "")) != approval.get("repository_type"):
         raise GitError("Approval repository ownership classification changed")
     release_id = "REL-" + uuid.uuid4().hex[:12]
     branch = f"sf/release/{skill_id}/{candidate_id}/{release_id.lower()}"
