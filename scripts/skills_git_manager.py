@@ -68,13 +68,10 @@ def main():
             print(json.dumps(current, ensure_ascii=False, indent=2)); return
         if current["repository_type"] == "parent_managed":
             raise SystemExit(f"Refusing nested Git repository: Skill is already inside {current['repository_root']}")
-        identity = run_git(skill, ["var", "GIT_AUTHOR_IDENT"]) if False else None
-        result = __import__("subprocess").run(
-            ["git", "-C", str(skill), "var", "GIT_AUTHOR_IDENT"],
-            text=True, capture_output=True, timeout=15, shell=False
-        )
-        if result.returncode:
-            raise SystemExit("Git author identity is not configured. Set user.name and user.email in your own Git config first.")
+        try:
+            run_git(skill, ["var", "GIT_AUTHOR_IDENT"])
+        except GitError as exc:
+            raise SystemExit("Git author identity is not configured. Set user.name and user.email in your own Git config first.") from exc
         run_git(skill, ["init"])
         print(json.dumps(inspect(skill), ensure_ascii=False, indent=2))
         return
