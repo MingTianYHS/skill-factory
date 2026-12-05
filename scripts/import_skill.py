@@ -52,16 +52,16 @@ def main():
             repo_root = str(repo_info.root)
             repo_head = get_status(repo_info.root).head
             relative_path = src.resolve().relative_to(repo_info.root).as_posix()
-            if source_scope == "user" and src.resolve() == repo_info.root:
-                repo_type = "user_skill_repo"
-            elif source_scope == "project":
+            if src.resolve() == repo_info.root:
+                repo_type = "factory_repo" if sid == "skill-factory" else "user_skill_repo" if source_scope == "user" else "nested_skill_repo_violation"
+            elif source_scope == "project" and relative_path.startswith(".agents/skills/"):
                 repo_type = "project_parent_repo"
-            elif sid == "skill-factory":
-                repo_type = "factory_repo"
+            else:
+                repo_type = "parent_managed_repo"
         except Exception:
             pass
         import hashlib
-        asset_seed = f"{source_scope}\\0{str(src.resolve()).casefold()}".encode("utf-8")
+        asset_seed = f"{source_scope}{chr(0)}{str(src.resolve()).casefold()}".encode("utf-8")
         asset_id = "asset-" + hashlib.sha256(asset_seed).hexdigest()[:20]
         imported_at = utc_now()
         manifest={"schema_version":"2.1","asset_id":asset_id,"skill_id":sid,"version_id":"baseline","current_version_id":"baseline",
