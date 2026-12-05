@@ -151,7 +151,17 @@ def main():
     if args.command == "status":
         print(json.dumps(current, ensure_ascii=False, indent=2)); return
     if args.command == "commit":
-        list(iter_skill_files(skill))
+        for path in iter_skill_files(skill, exclude_runtime_data=False):
+            parts = path.relative_to(skill).parts
+            name = path.name
+            if name in {".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}:
+                raise SystemExit(f"Refusing to commit sensitive file: {path.relative_to(skill)}")
+            if name.endswith((".pem", ".key", ".p12", ".pfx", ".token")):
+                raise SystemExit(f"Refusing to commit sensitive file: {path.relative_to(skill)}")
+            if name.startswith(".env.") and name != ".env.example":
+                raise SystemExit(f"Refusing to commit environment secret: {path.relative_to(skill)}")
+            if any(part in {"secrets", "credentials"} for part in parts):
+                raise SystemExit(f"Refusing to commit sensitive directory: {path.relative_to(skill)}")
         run_git(skill, ["add", "-A", "--", "."])
         staged = run_git(skill, ["diff", "--cached", "--name-only"]).stdout.splitlines()
         if not staged:
