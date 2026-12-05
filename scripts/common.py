@@ -10,38 +10,58 @@ def sha256_file(path):
         for chunk in iter(lambda:f.read(1024*1024),b""): h.update(chunk)
     return h.hexdigest()
 
-def sha256_tree(root, *, exclude_dirs=(".git",)):
-    """Hash every regular file; reject symlinks instead of silently omitting them."""
+def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=False, reject_symlinks=True):
+    """Yield regular Skill files in stable order under an explicit traversal policy."""
     import os
+    import stat
     root = Path(root)
     if root.is_symlink():
         raise ValueError(f"Symlink root is not allowed: {root}")
     if not root.is_dir():
-        raise ValueError(f"Hash root is not a directory: {root}")
-    excluded = set(exclude_dirs)
-    h = hashlib.sha256()
-    for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
+        raise ValueError(f"File traversal root is not a directory: {root}")
+    git_names = {".git"} if exclude_git_metadata else set()
+    runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv"} if exclude_runtime_data else set()
+    runtime_files = {".DS_Store", "Thumbs.db"} if exclude_runtime_data else set()
+    def raise_walk_error(error):
+        raise error
+    for current, dirs, files in os.walk(root, topdown=True, followlinks=False, onerror=raise_walk_error):
         current_path = Path(current)
         kept_dirs = []
         for name in sorted(dirs):
             item = current_path / name
-            if name in excluded:
+            if name in git_names or name in runtime_dirs:
                 continue
             if item.is_symlink():
-                raise ValueError(f"Symlink is not allowed in hashed tree: {item}")
+                if reject_symlinks:
+                    raise ValueError(f"Symlink is not allowed in Skill tree: {item}")
+                continue
             kept_dirs.append(name)
         dirs[:] = kept_dirs
         for name in sorted(files):
-            if name in excluded:
+            if name in git_names or name in runtime_files or (exclude_runtime_data and name.endswith((".pyc", ".pyo"))):
                 continue
             item = current_path / name
-            if item.is_symlink():
-                raise ValueError(f"Symlink is not allowed in hashed tree: {item}")
-            if not item.is_file():
-                raise ValueError(f"Non-regular file is not allowed in hashed tree: {item}")
-            rel = item.relative_to(root).as_posix()
-            h.update(rel.encode("utf-8")); h.update(bytes([0]))
-            h.update(sha256_file(item).encode("ascii"))
+            try:
+                info = item.lstat()
+            except OSError as exc:
+                raise ValueError(f"Unable to inspect Skill file {item}: {exc}") from exc
+            if stat.S_ISLNK(info.st_mode):
+                if reject_symlinks:
+                    raise ValueError(f"Symlink is not allowed in Skill tree: {item}")
+                continue
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError(f"Non-regular file is not allowed in Skill tree: {item}")
+            yield item
+
+
+def sha256_tree(root, *, exclude_git_metadata=True, exclude_runtime_data=False):
+    """Hash every regular file in a Skill tree; never silently omit large files."""
+    h = hashlib.sha256()
+    for item in iter_skill_files(root, exclude_git_metadata=exclude_git_metadata,
+                                 exclude_runtime_data=exclude_runtime_data, reject_symlinks=True):
+        rel = item.relative_to(Path(root)).as_posix()
+        h.update(rel.encode("utf-8")); h.update(bytes([0]))
+        h.update(sha256_file(item).encode("ascii"))
     return h.hexdigest()
 
 def safe_id(value):
