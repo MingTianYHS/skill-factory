@@ -8,7 +8,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
-from common import sha256_file, utc_now, write_json, append_jsonl, has_symlink_component, safe_component
+from common import sha256_file, sha256_tree, utc_now, write_json, append_jsonl, has_symlink_component, safe_component
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE = ROOT / "workspace"
@@ -16,14 +16,8 @@ EXCLUDE_DIRS = {".git", "__pycache__", "workspace", ".pytest_cache"}
 EXCLUDE_FILES = {"*.pyc", "*.pyo"}
 
 def project_hash(root: Path) -> str:
-    import hashlib
-    h = hashlib.sha256()
-    for p in sorted(x for x in root.rglob("*") if x.is_file() and not any(part in EXCLUDE_DIRS for part in x.relative_to(root).parts) and not x.is_symlink()):
-        rel = p.relative_to(root).as_posix()
-        if p.suffix in (".pyc", ".pyo"):
-            continue
-        h.update(rel.encode("utf-8")); h.update(b"\0"); h.update(sha256_file(p).encode("ascii"))
-    return h.hexdigest()
+    """Use the shared complete-file hash policy for Factory source trees."""
+    return sha256_tree(root, exclude_runtime_data=True)
 
 def reject_symlinks(root: Path):
     if root.is_symlink(): raise SystemExit(f"Symlink not allowed in Factory package: {root}")
