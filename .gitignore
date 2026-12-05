@@ -1,13 +1,33 @@
+# Python
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .venv/
 venv/
-.env
-.DS_Store
 
-# Local workspace state and private imported artifacts.
-# Ignore workspace contents, but keep the directory structure via .gitkeep.
-workspace/**
-!workspace/**/
-!workspace/**/.gitkeep
+# Runtime and generated state
+workspace/
+runtime/
+logs/
+cache/
+tmp/
+temp/
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
+id_rsa
+id_ed25519
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
