@@ -19,6 +19,7 @@ Load only the reference needed:
 - Bounded improvement: `references/improve.md`
 - Candidate, regression, approval, release, rollback: `references/candidate-release.md`
 - Standalone package build and installation: `references/packaging.md`
+- Legacy workspace migration: `references/migration.md`
 - Read-only audit: `references/audit.md`
 - Candidate and regression evaluation: `references/regression.md`
 
