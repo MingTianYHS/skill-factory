@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Skill Feedback Flywheel Improvement Proposal",
+  "title": "Skill Evolution Improvement Proposal",
   "type": "object",
   "required": ["schema_version", "proposal_id", "skill_id", "observation_id", "diagnosis_id", "status", "title", "problem_statement", "change_scope", "recommendation", "cause", "confidence", "facts", "hypotheses", "evidence_references", "baseline_hash", "acceptance_criteria", "regression_tests", "risk", "rollback_plan", "author", "approval", "created_at", "history"],
   "properties": {

@@ -3,15 +3,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import flywheel_diagnose as diagnose
-import flywheel_proposal as proposal
+import evolution_diagnose as diagnose
+import evolution_proposal as proposal
 
 
 class FlywheelDiagnosisProposalTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        self.workspace = self.root / "workspace" / "flywheel"
+        self.workspace = self.root / "workspace" / "evolution"
         for name in ("observations", "triage", "diagnoses"):
             (self.workspace / name).mkdir(parents=True)
         obs = {

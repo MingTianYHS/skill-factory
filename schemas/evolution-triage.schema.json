@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Skill Feedback Flywheel Triage",
+  "title": "Skill Evolution Triage",
   "type": "object",
   "required": ["schema_version", "triage_id", "observation_id", "skill_id", "source_type", "capture_mode", "decision", "evidence_level", "reasons", "missing_context", "verification_required", "proposal_allowed", "triaged_at"],
   "properties": {

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import flywheel_intake as intake
+import evolution_intake as intake
 
 
 class FlywheelIntakeTests(unittest.TestCase):

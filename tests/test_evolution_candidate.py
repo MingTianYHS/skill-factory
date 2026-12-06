@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import flywheel_candidate as candidate
+import evolution_candidate as candidate
 from git_ops import run_git
 
 
@@ -35,7 +35,7 @@ class FlywheelCandidateTests(unittest.TestCase):
             run_git(repo, ["add", "SKILL.md"])
             run_git(repo, ["commit", "-m", "baseline"])
             baseline = run_git(repo, ["rev-parse", "HEAD"]).stdout.strip()
-            workspace = root / "workspace" / "flywheel"
+            workspace = root / "workspace" / "evolution"
             proposals = workspace / "proposals"
             proposals.mkdir(parents=True)
             proposal_id = "FPR-123456789abc"
