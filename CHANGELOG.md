@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add a user-initiated, observation-only Feedback Intake CLI with bounded Skill path inspection, conservative redaction, optional context, and Flywheel-specific JSONL storage.
+- Add intake contract tests and document that heuristic classification is not root-cause diagnosis.
+
+
 ## 2.1.0 — Git-Native lifecycle (in development)
 
 - Added a privacy-minimized Flywheel observation schema and explicit evidence-source contract; passive DSH runtime telemetry remains unverified and is not assumed.
