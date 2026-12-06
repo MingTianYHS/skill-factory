@@ -21,6 +21,25 @@ REQUIRED_SCRIPTS=("evolution_intake.py","evolution_triage.py","evolution_diagnos
 "evolution_candidate.py","install_skill_evolution.py","migrate_evolution_workspace.py","common.py","git_ops.py",
 "git_release.py","validate_skill.py","validate_structure.py","validate_references.py")
 
+SENSITIVE_DIRS={"secrets","credentials",".ssh"}
+SENSITIVE_NAMES={".env","id_rsa","id_ed25519","known_hosts","authorized_keys","credentials.json","secrets.json"}
+SENSITIVE_SUFFIXES={".pem",".key",".p12",".pfx",".token"}
+
+def _sensitive_files(root):
+    findings=[]
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        rel=path.relative_to(root)
+        parts={part.lower() for part in rel.parts}
+        name=path.name.lower()
+        suffix=path.suffix.lower()
+        if parts & SENSITIVE_DIRS or name in SENSITIVE_NAMES or suffix in SENSITIVE_SUFFIXES:
+            findings.append(rel.as_posix())
+        elif name.startswith(".env.") and name != ".env.example":
+            findings.append(rel.as_posix())
+    return sorted(set(findings))
+
 def digest(path):
     h=hashlib.sha256()
     with Path(path).open("rb") as f:
@@ -43,6 +62,9 @@ def verify_package(source):
     if not root.is_dir(): raise ValueError("Package source is missing or unsafe")
     for p in root.rglob("*"):
         if p.is_symlink(): raise ValueError("Package contains a symlink: "+str(p))
+    sensitive = _sensitive_files(root)
+    if sensitive:
+        raise ValueError("Credential-like files are prohibited in a Skill package: " + ", ".join(sensitive))
     mp=root/"PACKAGE-MANIFEST.json"
     if mp.exists():
         if mp.is_symlink() or not mp.is_file(): raise ValueError("Package manifest is unsafe")

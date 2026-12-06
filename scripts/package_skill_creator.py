@@ -22,6 +22,25 @@ def _package_files(root):
 def _ignore_runtime_artifacts(directory,names):
     return [name for name in names if name in RUNTIME_DIRS or name.endswith((".pyc",".pyo"))]
 
+SENSITIVE_DIRS={"secrets","credentials",".ssh"}
+SENSITIVE_NAMES={".env","id_rsa","id_ed25519","known_hosts","authorized_keys","credentials.json","secrets.json"}
+SENSITIVE_SUFFIXES={".pem",".key",".p12",".pfx",".token"}
+
+def _sensitive_files(root):
+    findings=[]
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        rel=path.relative_to(root)
+        parts={part.lower() for part in rel.parts}
+        name=path.name.lower()
+        suffix=path.suffix.lower()
+        if parts & SENSITIVE_DIRS or name in SENSITIVE_NAMES or suffix in SENSITIVE_SUFFIXES:
+            findings.append(rel.as_posix())
+        elif name.startswith(".env.") and name != ".env.example":
+            findings.append(rel.as_posix())
+    return sorted(set(findings))
+
 def digest(path):
     h = hashlib.sha256()
     with Path(path).open("rb") as stream:
@@ -50,6 +69,9 @@ def build_package(repo_root, output_dir, archive_path=None):
     for item in source.rglob("*"):
         if item.is_symlink():
             raise ValueError("Source Skill contains a symlink: " + str(item))
+    sensitive = _sensitive_files(source)
+    if sensitive:
+        raise ValueError("Credential-like files are prohibited in a Skill package: " + ", ".join(sensitive))
     output.parent.mkdir(parents=True, exist_ok=True)
     staging = output.with_name(output.name + ".staging")
     if staging.exists():
