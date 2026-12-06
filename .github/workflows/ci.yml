@@ -60,6 +60,6 @@ jobs:
           PYTHONPATH: scripts
         run: python -m unittest discover -s tests -p 'test_flywheel_*.py' -v
       - name: Parse Flywheel diagnosis and proposal schemas
-        run: python -c "import json; from pathlib import Path; [json.loads(Path(p).read_text(encoding='utf-8')) for p in ['schemas/flywheel-diagnosis.schema.json', 'schemas/flywheel-proposal.schema.json']]"
+        run: python -c "import json; from pathlib import Path; [json.loads(Path(p).read_text(encoding='utf-8')) for p in ['schemas/flywheel-diagnosis.schema.json', 'schemas/flywheel-proposal.schema.json', 'schemas/flywheel-candidate.schema.json']]"
       - name: Parse Flywheel triage schema
         run: python -c "import json; from pathlib import Path; json.loads(Path('schemas/flywheel-triage.schema.json').read_text(encoding='utf-8'))"
