@@ -104,7 +104,7 @@ The user-Skill and Factory maintenance loops have different owners:
 
 Do not assume automatic DSH telemetry or background feedback capture. Keep feedback concise and redacted. Never store full conversations or secrets, edit a released source directly, self-approve, or auto-publish. Existing v2.1.0 Git-native hash-bound approval, fast-forward promotion, and revert safeguards remain in force.
 
-See `docs/plans/creator-improver-separation.md` for the Creator/Flywheel mission boundary and Handoff contract.
+See `docs/plans/creator-feedback-flywheel-architecture.md` for the Creator/Flywheel mission boundary and Handoff contract.
 
 ## Runtime boundary
 
