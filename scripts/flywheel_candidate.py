@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from common import has_symlink_component, is_within, iter_skill_files, safe_component, sensitive_skill_files, sha256_tree, utc_now, write_json
+from common import has_symlink_component, is_within, iter_skill_files, parse_frontmatter, safe_component, sensitive_skill_files, sha256_tree, utc_now, write_json
 from git_ops import (
     GitError, create_worktree, discover_repo, get_status, require_clean,
     resolve_managed_path, run_git,
@@ -124,6 +124,10 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
         raise ValueError("Skill source must be a real directory containing SKILL.md")
     if has_symlink_component(source / "SKILL.md"):
         raise ValueError("Skill SKILL.md path contains a symlink")
+    metadata = parse_frontmatter((source / "SKILL.md").read_text(encoding="utf-8"))
+    declared_id = metadata.get("id") or metadata.get("skill_id")
+    if declared_id and declared_id != proposal.get("skill_id"):
+        raise ValueError("Skill identity in SKILL.md does not match the proposal identity")
     validate_candidate_tree(source)
     source_hash = sha256_tree(source)
     proposal["source_tree_hash"] = source_hash
