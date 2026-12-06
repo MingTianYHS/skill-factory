@@ -13,7 +13,13 @@ Include the minimum information needed by a future maintainer:
 - known limitations and suggested observation signals
 - creation timestamp
 
-Validate against `schemas/skill-handoff.schema.json`. Do not include secrets, credentials, full conversations, private runtime payloads, or speculative telemetry endpoints.
+Validate the record with the bundled consumer:
+
+```bash
+python scripts/validate_handoff.py --handoff /path/to/handoff.json
+```
+
+The command loads `schemas/skill-handoff.schema.json`, checks required fields, types, enums, formats, patterns, and disallows unexpected properties. Unsupported schema keywords fail closed. Do not include secrets, credentials, full conversations, private runtime payloads, or speculative telemetry endpoints.
 
 A Handoff is descriptive metadata only. It does not authorize access, grant write permission, invoke another Skill, or prove the baseline is still current. The receiving maintainer independently verifies source identity, ownership, repository state, hash, and user authorization.
 
