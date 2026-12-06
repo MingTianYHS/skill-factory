@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import flywheel_triage as triage
-import flywheel_intake as intake
+import evolution_triage as triage
+import evolution_intake as intake
 
 
 class FlywheelTriageTests(unittest.TestCase):
@@ -69,8 +69,8 @@ class FlywheelTriageTests(unittest.TestCase):
     def test_jsonl_process_writes_separate_triage_record(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            obsdir = root / "workspace" / "flywheel" / "observations"
-            outdir = root / "workspace" / "flywheel" / "triage"
+            obsdir = root / "workspace" / "evolution" / "observations"
+            outdir = root / "workspace" / "evolution" / "triage"
             obsdir.mkdir(parents=True)
             source = obsdir / "demo-skill.jsonl"
             source.write_text(json.dumps(self.observation()), encoding="utf-8")
@@ -80,13 +80,13 @@ class FlywheelTriageTests(unittest.TestCase):
             self.assertFalse(stored["proposal_allowed"])
             self.assertTrue(source.exists())
 
-    def test_input_outside_flywheel_root_rejected(self):
+    def test_input_outside_evolution_root_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             outside = root / "observations.jsonl"
             outside.write_text("{}", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "inside workspace/flywheel/observations"):
-                triage.process_file(outside, root / "workspace/flywheel/triage", repo_root=root)
+            with self.assertRaisesRegex(ValueError, "inside workspace/evolution/observations"):
+                triage.process_file(outside, root / "workspace/evolution/triage", repo_root=root)
 
 
 if __name__ == "__main__":
