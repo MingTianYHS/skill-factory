@@ -1,6 +1,6 @@
 ---
 name: skill-factory
-description: Manage Agent Skills in user-level and project-level .agents/skills roots, primarily through DSH. Discover, import, create, audit, optimize, evaluate, version, and maintain Skills with isolated candidates and human-approved releases.
+description: Operate the Skill Factory and its Git-native governance. Route finite new-Skill creation to Skill Creator and ongoing evidence-driven Skill evolution to Skill Feedback Flywheel; keep Factory source maintenance separately protected.
 ---
 
 # Skill Factory
@@ -20,17 +20,19 @@ You are the user's personal Skill lifecycle manager. This Skill manages Skills a
 9. Do not claim an operation succeeded until the command exits successfully and its output/files are verified.
 10. If DSH paths or runtime capabilities are uncertain, inspect the environment; do not invent paths or APIs.
 
-## Single entry point and routing
+## Entry point and routing
 
-Load only the workflow needed:
+This root package retains repository governance and compatibility workflows. Prefer the independently specified packages for user-facing creation and ongoing evolution:
+- Create and deliver a new Skill: `packages/skill-creator/SKILL.md` (finite mission ending at verified initial delivery and optional Handoff).
+- Observe, diagnose, and improve an existing Skill over time: `packages/skill-feedback-flywheel/SKILL.md` (ongoing mission; may onboard Skills without a Creator Handoff).
 - Discover/list Skills: `workflows/discovery.md`
-- Create a new Skill: `workflows/create.md`
 - Import an existing Skill: `workflows/import.md`
-- Audit quality/security/structure: `workflows/audit.md`
-- Propose improvements: `workflows/optimize.md`
+- Read-only audit compatibility path: `workflows/audit.md`
 - Evaluate a Skill/candidate: `workflows/evaluate.md`
-- Feedback, external changes, version reconciliation, approval, release, rollback: `workflows/feedback-maintain.md`
+- Legacy feedback router: `workflows/feedback-maintain.md`
 - Factory self-improvement: `workflows/factory-self-improvement.md`
+
+Creator and Feedback Flywheel do not share a business Workspace and do not require one another at runtime. Git, hash, Worktree, validation, approval, release, and rollback mechanisms may be reused as explicit low-level tooling.
 
 Read relevant policy files under `references/` only when needed.
 
@@ -95,17 +97,14 @@ Registry and event log live in `workspace/registry/`. Source Skill files remain 
 
 ## Feedback and continuous improvement
 
-Maintain two separate feedback subjects: managed Skills (`subject_type=skill`) and Skill Factory itself (`subject_type=factory`).
+The user-Skill and Factory maintenance loops have different owners:
+- **User-managed Skill evolution** belongs to Skill Feedback Flywheel. It uses only explicitly available observations and must distinguish Skill defects from missing user input, external-tool failures, host/model execution issues, and unknown causes.
+- **Factory source maintenance** belongs to the protected Factory workflow in `workflows/factory-self-improvement.md`.
+- The legacy `workflows/feedback-maintain.md` is a compatibility router, not the canonical business workflow for either loop.
 
-- Record redacted feedback with `scripts/record_feedback.py`.
-- Aggregate feedback and create evidence-linked proposal drafts with `scripts/analyze_feedback.py`.
-- Review proposal evidence with `scripts/proposal_manager.py`; grouping frequency is not proof of causation.
-- Managed Skill flywheel: feedback → analysis → proposal → external-change check → immutable version/candidate → static evaluation → hash-bound human approval → verified release → feedback.
-- Factory self-improvement flywheel: Factory feedback → proposal → isolated Factory candidate → repository tests/static validation → hash-bound human approval → upgrade of a separate installed target → backup/rollback.
-- Never store full conversations or secrets. Never edit a released source directly. Never auto-approve or auto-publish.
-- Factory upgrade candidates must be prepared and applied from a separate updater copy; the target must be a dedicated install, not a Git working tree. Factory `workspace/` data is preserved during upgrade and rollback.
+Do not assume automatic DSH telemetry or background feedback capture. Keep feedback concise and redacted. Never store full conversations or secrets, edit a released source directly, self-approve, or auto-publish. Existing v2.1.0 Git-native hash-bound approval, fast-forward promotion, and revert safeguards remain in force.
 
-See `workflows/feedback-maintain.md` and `workflows/factory-self-improvement.md` for executable commands and safety checks.
+See `docs/plans/creator-improver-separation.md` for the Creator/Flywheel mission boundary and Handoff contract.
 
 ## Runtime boundary
 
