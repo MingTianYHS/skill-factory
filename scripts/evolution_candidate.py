@@ -104,6 +104,14 @@ def register_source_event(record, event, actor):
         "content_hash": record.get("candidate_hash"), "actor": actor, "created_at": utc_now(),
     })
 
+
+def require_tracked_skill_files(repository, content):
+    """Ensure every regular Skill file is represented in the Git index."""
+    paths = [item.relative_to(repository).as_posix() for item in iter_skill_files(content)]
+    if not paths:
+        raise ValueError("Skill candidate contains no files")
+    run_git(repository, ["ls-files", "--error-unmatch", "--", *paths])
+
 def load_candidate(proposal_id):
     folder = candidate_dir(proposal_id)
     path = folder / "candidate.json"
@@ -193,6 +201,8 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
     if declared_id and declared_id != proposal.get("skill_id"):
         raise ValueError("Skill identity in SKILL.md does not match the proposal identity")
     validate_candidate_tree(source)
+    if editing_mode == "in_place":
+        require_tracked_skill_files(repo, source)
     source_hash = sha256_tree(source)
     folder = candidate_dir(proposal_id)
     if has_symlink_component(folder) or folder.exists():
@@ -333,6 +343,7 @@ def approve_candidate(proposal_id, approved_by, allowed_roots):
         if status.branch != record["candidate_branch"]:
             raise ValueError("In-place approval must run on the recorded candidate branch")
         require_clean(repository)
+        require_tracked_skill_files(repository, content)
         if status.head == record["base_commit"]:
             raise ValueError("Commit the evaluated Skill changes on the candidate branch before approval")
         run_git(repository, ["merge-base", "--is-ancestor", record["base_commit"], status.head])
@@ -399,6 +410,7 @@ def release_candidate(proposal_id):
             raise ValueError("In-place candidate branch or commit changed after approval")
         require_clean(repository)
         content = Path(record["candidate_content"])
+        require_tracked_skill_files(repository, content)
         if sha256_tree(content) != approval.get("candidate_hash"):
             raise ValueError("In-place Skill content changed after approval")
         base_ref = run_git(repository, ["rev-parse", f"refs/heads/{approval['base_branch']}"]).stdout.strip()
