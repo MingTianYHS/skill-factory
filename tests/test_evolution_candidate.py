@@ -120,6 +120,10 @@ class FlywheelCandidateTests(unittest.TestCase):
                 self.assertEqual(run_git(repo, ["branch", "--show-current"]).stdout.strip(), record["candidate_branch"])
                 worktrees = run_git(repo, ["worktree", "list", "--porcelain"]).stdout.splitlines()
                 self.assertEqual(sum(line.startswith("worktree ") for line in worktrees), 1)
+                registry = json.loads((workspace / "registry" / "skill-sources.json").read_text(encoding="utf-8"))
+                self.assertEqual(len(registry["sources"]), 1)
+                self.assertEqual(registry["sources"][0]["editing_mode"], "in_place")
+                self.assertEqual(registry["sources"][0]["candidate_status"], "prepared")
             finally:
                 candidate.WORKSPACE = old_workspace
 
@@ -164,6 +168,12 @@ class FlywheelCandidateTests(unittest.TestCase):
                 self.assertEqual(approval["approval_mode"], "in_place")
                 approved_commit = approval["candidate_commit"]
                 self.assertEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), approved_commit)
+                approval_path = folder / "approval.json"
+                saved_approval = json.loads(approval_path.read_text(encoding="utf-8"))
+                approval_path.write_text(json.dumps({**saved_approval, "target_relative_path": "tampered"}), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "does not match this candidate"):
+                    candidate.release_candidate(proposal_id)
+                approval_path.write_text(json.dumps(saved_approval), encoding="utf-8")
 
                 release = candidate.release_candidate(proposal_id)
                 self.assertEqual(release["release_commit"], approved_commit)
@@ -183,6 +193,8 @@ class FlywheelCandidateTests(unittest.TestCase):
                 restored_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
                 self.assertEqual(restored_manifest["current_version_id"], "baseline")
                 self.assertEqual(restored_manifest["content_hash"], baseline_tree_hash)
+                registry = json.loads((workspace / "registry" / "skill-sources.json").read_text(encoding="utf-8"))
+                self.assertEqual(registry["sources"][0]["candidate_status"], "rolled_back")
             finally:
                 candidate.WORKSPACE = old_workspace
 
@@ -203,6 +215,44 @@ class FlywheelCandidateTests(unittest.TestCase):
                     )
                 self.assertEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), baseline)
                 self.assertEqual(run_git(repo, ["branch", "--show-current"]).stdout.strip(), base_branch)
+            finally:
+                candidate.WORKSPACE = old_workspace
+
+
+    def test_in_place_approval_rejects_more_than_one_candidate_commit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo, workspace, proposal_path, proposal_id, baseline, base_branch = self._create_in_place_fixture(root)
+            old_workspace = candidate.WORKSPACE
+            candidate.WORKSPACE = workspace
+            try:
+                record = candidate.prepare_candidate(
+                    proposal_id=proposal_id, repository=repo, skill_path=".",
+                    source_scope="user", accepted_by="test-reviewer",
+                    editing_mode="in_place", acknowledge_live_checkout=True
+                )
+                skill_file = repo / "SKILL.md"
+                skill_file.write_text("---\nname: Demo\n---\n# First change\n", encoding="utf-8")
+                run_git(repo, ["add", "--", "SKILL.md"])
+                run_git(repo, ["commit", "-m", "First Skill change"])
+                skill_file.write_text("---\nname: Demo\n---\n# Second change\n", encoding="utf-8")
+                run_git(repo, ["add", "--", "SKILL.md"])
+                run_git(repo, ["commit", "-m", "Second Skill change"])
+                digest = candidate.sha256_tree(repo)
+                folder = candidate.candidate_dir(proposal_id)
+                (folder / "evaluation.json").write_text(json.dumps({
+                    "status": "passed", "candidate_hash": digest
+                }), encoding="utf-8")
+                record["candidate_hash"] = digest
+                record["status"] = "evaluated"
+                candidate.write_json(folder / "candidate.json", record)
+                proposal = json.loads(proposal_path.read_text(encoding="utf-8"))
+                proposal["status"] = "evaluated"
+                proposal_path.write_text(json.dumps(proposal), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "exactly one commit"):
+                    candidate.approve_candidate(proposal_id, "test-approver", [str(repo)])
+                self.assertEqual(run_git(repo, ["branch", "--show-current"]).stdout.strip(), record["candidate_branch"])
+                self.assertNotEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), baseline)
             finally:
                 candidate.WORKSPACE = old_workspace
 
