@@ -17,7 +17,10 @@ def digest(path):
 
 
 def verify_suite(source):
-    root = Path(source).expanduser().resolve(strict=True)
+    raw_root = Path(source).expanduser()
+    if any(p.is_symlink() for p in [raw_root, *raw_root.parents]):
+        raise ValueError("Suite source path contains a symlink")
+    root = raw_root.resolve(strict=True)
     if not root.is_dir() or root.is_symlink():
         raise ValueError("Suite source is not a safe directory")
     manifest_path = root / "SUITE-MANIFEST.json"
@@ -83,8 +86,8 @@ def install_suite(source, skills_root):
     created = []
     try:
         for source_package, destination in zip((creator, evolution), destinations):
-            shutil.copytree(source_package, destination)
             created.append(destination)
+            shutil.copytree(source_package, destination)
         module.verify_package(destinations[0])
         sys.path.insert(0, str(destinations[1] / "scripts"))
         try:
