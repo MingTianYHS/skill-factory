@@ -8,6 +8,16 @@ import install_skill_evolution as installer
 
 
 class EvolutionPackagingTests(unittest.TestCase):
+    def test_installer_requires_whole_tree_inventory_engine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "skill-evolution"
+            shutil.copytree(Path(builder.ROOT) / "skills" / "skill-evolution", source)
+            inventory_script = source / "scripts" / "evolution_inventory.py"
+            self.assertTrue(inventory_script.is_file())
+            inventory_script.unlink()
+            with self.assertRaisesRegex(ValueError, "evolution_inventory.py"):
+                installer.verify_package(source)
+
     def test_canonical_source_build_and_direct_install(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"

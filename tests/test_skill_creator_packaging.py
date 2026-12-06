@@ -8,6 +8,24 @@ import package_skill_creator as builder
 
 
 class SkillCreatorPackagingTests(unittest.TestCase):
+    def test_handoff_schema_consumer_is_required_for_install_and_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            source = root / "skills" / "skill-creator"
+            source.parent.mkdir(parents=True)
+            shutil.copytree(Path(builder.ROOT) / "skills" / "skill-creator", source)
+            validator = source / "scripts" / "validate_handoff.py"
+            self.assertTrue(validator.is_file())
+            validator.unlink()
+
+            with self.assertRaisesRegex(ValueError, "validate_handoff.py"):
+                installer.verify_package(source)
+            with self.assertRaisesRegex(ValueError, "validate_handoff.py"):
+                builder.build_package(
+                    root, root / "dist" / "skill-creator",
+                    root / "dist" / "skill-creator.zip"
+                )
+
     def test_canonical_source_build_and_direct_install(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"

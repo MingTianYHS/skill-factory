@@ -1,6 +1,6 @@
 # Skill Factory 2.2.0 — implemented capabilities and boundaries
 
-This document describes the current development-branch implementation. It distinguishes executable code from host-Agent responsibilities and runtime integrations that remain unverified.
+This document describes the merged 2.2.0 development baseline. It distinguishes executable code from host-Agent responsibilities and runtime integrations that remain unverified.
 
 | Capability | Implementation | Boundary |
 |---|---|---|
@@ -19,9 +19,10 @@ This document describes the current development-branch implementation. It distin
 | Manifest migration | `migrate_manifest_v21.py` | Explicit preview/apply; requires managed snapshot hash verification |
 | Shared Skill architecture standard | `standards/skill-architecture.md`, bundled copies in both Skills | Shared mission/trigger/layer/decomposition rules; standalone copies do not depend on repository-root files |
 | Skill Creator | `skills/skill-creator/` | Canonical self-contained source; direct-source install; optional SHA-256 ZIP builder; creation and initial delivery only |
+| Creator Handoff validation | `skills/skill-creator/scripts/validate_handoff.py` + `schemas/skill-handoff.schema.json` | Executable consumer validates the bundled schema's supported subset; unsupported keywords fail closed; validation does not grant permissions or prove the live destination remains unchanged |
 | Skill Evolution architecture diagnosis | `skills/skill-evolution/references/improve.md` | Inspects metadata/triggers, SKILL.md, references, scripts/tools, schemas, tests, architecture, and environment before selecting change layers |
 | Git-native Skill Evolution editing | `skills/skill-evolution/scripts/evolution_candidate.py` | Worktree is default; opt-in in-place branch editing; exact hash/commit/destination approval; one-commit Skill-scoped in-place release; guarded revert |
-| Skill Evolution | `skills/skill-evolution/` | Canonical self-contained source includes manual lifecycle CLIs, schemas, Git helpers, validators, guide, and direct-source installer; no passive telemetry |
+| Skill Evolution | `skills/skill-evolution/` | Canonical self-contained source includes manual lifecycle CLIs, schemas, Git helpers, validators, guide, and direct-source installer; installer requires `evolution_inventory.py`; no passive telemetry |
 | Source and ZIP package security | Both Skill builders/installers | Excludes workspace, logs, bytecode, and caches; rejects symlinks and credential-like paths; refuses overwrites |
 | Combined Skill Suite | `package_skill_suite.py`, `install_skill_suite.py` | Optional distribution bundle; preflights both destinations and rolls back partial copies; not a third Skill or shared Workspace |
 | Evolution workspace migration | `skills/skill-evolution/scripts/migrate_evolution_workspace.py` | Dry-run by default; copy-only, per-file SHA-256 verification; never deletes or overwrites legacy data |
