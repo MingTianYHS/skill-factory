@@ -318,6 +318,7 @@ class GitReleaseTests(unittest.TestCase):
             candidate = workspace / "candidate"
             candidate.mkdir(parents=True)
             (candidate / "SKILL.md").write_text("new skill text\\n", encoding="utf-8")
+            (candidate / ".gitignore").write_text((root / ".gitignore").read_text(encoding="utf-8"), encoding="utf-8")
             digest = sha256_tree(candidate, exclude_runtime_data=True)
             manifest = file_manifest(candidate, exclude_runtime_data=True)
             base_hash = sha256_tree(destination, exclude_runtime_data=True)
