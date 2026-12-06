@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from common import has_symlink_component, is_within, safe_component, sha256_tree, utc_now, write_json
+from common import has_symlink_component, is_within, iter_skill_files, safe_component, sha256_tree, utc_now, write_json
 from git_ops import (
     GitError, create_worktree, discover_repo, get_status, require_clean,
     resolve_managed_path, run_git,
@@ -102,6 +102,11 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
         raise ValueError("Skill source must be a real directory containing SKILL.md")
     if has_symlink_component(source / "SKILL.md"):
         raise ValueError("Skill SKILL.md path contains a symlink")
+    forbidden_runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv"}
+    for item in iter_skill_files(source):
+        relative_parts = item.relative_to(source).parts
+        if any(part in forbidden_runtime_dirs for part in relative_parts):
+            raise ValueError(f"Runtime/workspace data must not enter a Skill candidate: {item.relative_to(source)}")
     source_hash = sha256_tree(source)
     proposal["source_tree_hash"] = source_hash
     folder = candidate_dir(proposal_id)
