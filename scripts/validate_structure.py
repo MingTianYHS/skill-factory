@@ -28,16 +28,16 @@ def main():
         errors.append("Missing top-level SKILL.md")
     else:
         text = main_file.read_text(encoding="utf-8", errors="replace")
-        if not text.startswith("---\\n") and not text.startswith("---\\r\\n"):
+        if not text.startswith("---\n") and not text.startswith("---\\r\n"):
             errors.append("SKILL.md must begin with YAML frontmatter")
         else:
             parts = text.split("---", 2)
             front = parts[1] if len(parts) > 1 else ""
             for key in ("name:", "description:"):
-                if not re.search(rf"(?m)^{re.escape(key)}\\s*\\S", front):
+                if not re.search(rf"(?m)^{re.escape(key)}\s*\S", front):
                     errors.append(f"Frontmatter missing non-empty {key[:-1]}")
             if args.distributable:
-                name = re.search(r"(?m)^name:\\s*([a-z0-9-]+)\\s*$", front)
+                name = re.search(r"(?m)^name:\s*([a-z0-9-]+)\s*$", front)
                 if not name:
                     errors.append("Distributable Skill name must be lowercase kebab-case")
                 elif name.group(1) != root.name:
