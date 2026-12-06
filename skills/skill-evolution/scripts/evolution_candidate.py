@@ -9,7 +9,8 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from common import append_jsonl, has_symlink_component, is_within, iter_skill_files, parse_frontmatter, safe_component, sensitive_skill_files, sha256_tree, utc_now, write_json
+from common import append_jsonl, file_manifest, has_symlink_component, is_runtime_data_path, is_within, iter_skill_files, parse_frontmatter, safe_component, sensitive_skill_files, sha256_tree, utc_now, write_json
+from evolution_inventory import inventory_skill
 from git_ops import (
     GitError, create_branch, create_worktree, discover_repo, get_status, require_clean,
     resolve_managed_path, run_git,
@@ -107,7 +108,7 @@ def register_source_event(record, event, actor):
 
 def require_tracked_skill_files(repository, content):
     """Ensure every regular Skill file is represented in the Git index."""
-    paths = [item.relative_to(repository).as_posix() for item in iter_skill_files(content)]
+    paths = [item.relative_to(repository).as_posix() for item in iter_skill_files(content, exclude_runtime_data=True)]
     if not paths:
         raise ValueError("Skill candidate contains no files")
     run_git(repository, ["ls-files", "--error-unmatch", "--", *paths])
@@ -199,10 +200,28 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
     declared_id = metadata.get("id") or metadata.get("skill_id")
     if declared_id and declared_id != proposal.get("skill_id"):
         raise ValueError("Skill identity in SKILL.md does not match the proposal identity")
+    # Inventory the complete source tree before creating a branch or Worktree.
+    # Non-protected ignored files would be absent from a Git Worktree and must
+    # never disappear silently or be force-added.
+    source_inventory = inventory_skill(source, repository=repo, skill_path=relative)
+    unresolved_ignored = [
+        item["path"] for item in source_inventory["files"]
+        if item["git_status"] == "ignored" and item["diagnosis"] != "protected"
+    ]
+    if unresolved_ignored:
+        sample = ", ".join(unresolved_ignored[:20])
+        more = f" (and {len(unresolved_ignored) - 20} more)" if len(unresolved_ignored) > 20 else ""
+        raise ValueError(
+            "Git-ignored files exist inside the Skill source and are not runtime-protected: "
+            + sample + more
+            + ". Review and explicitly resolve their classification or Git tracking before candidate creation. "
+              "Evolution will not silently omit them or force-add them."
+        )
     validate_candidate_tree(source)
     if editing_mode == "in_place":
         require_tracked_skill_files(repo, source)
-    source_hash = sha256_tree(source)
+    source_hash = sha256_tree(source, exclude_runtime_data=True)
+    base_manifest = file_manifest(source, exclude_runtime_data=True)
     folder = candidate_dir(proposal_id)
     if has_symlink_component(folder) or folder.exists():
         raise ValueError("Candidate record already exists for this proposal")
@@ -220,15 +239,26 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
         worktree = None
         content = source
         worktree_value = None
+    candidate_manifest = file_manifest(content, exclude_runtime_data=True)
+    if candidate_manifest != base_manifest:
+        raise ValueError(
+            "Candidate file manifest differs from the source baseline after protected runtime data "
+            "is excluded; review source/Worktree consistency before editing."
+        )
+    write_json(folder / "source-inventory.json", source_inventory)
     record = {
-        "schema_version": "1.1", "candidate_id": proposal_id,
+        "schema_version": "1.2", "candidate_id": proposal_id,
         "proposal_id": proposal_id, "skill_id": proposal["skill_id"],
         "repository_root": str(repo), "source_scope": source_scope,
         "target_relative_path": relative, "base_branch": status.branch,
         "base_commit": status.head, "base_tree_hash": source_hash,
+        "base_manifest": base_manifest, "candidate_manifest": candidate_manifest,
+        "protected_paths": source_inventory["protected_paths"],
+        "source_inventory_path": str(folder / "source-inventory.json"),
         "candidate_branch": branch, "editing_mode": editing_mode,
         "candidate_worktree": worktree_value,
-        "candidate_content": str(content), "candidate_hash": sha256_tree(content),
+        "candidate_content": str(content),
+        "candidate_hash": sha256_tree(content, exclude_runtime_data=True),
         "status": "prepared", "created_at": utc_now(),
     }
     try:
@@ -247,7 +277,9 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
     return record
 def validate_candidate_tree(content):
     forbidden_runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv"}
-    for item in iter_skill_files(content):
+    # Runtime and local state remain visible in the source inventory but are
+    # excluded from candidate manifests and release operations.
+    for item in iter_skill_files(content, exclude_runtime_data=True):
         if any(part in forbidden_runtime_dirs for part in item.relative_to(content).parts):
             raise ValueError(f"Runtime/workspace data must not enter a Skill candidate: {item.relative_to(content)}")
     sensitive = sensitive_skill_files(content)
@@ -260,13 +292,16 @@ def inspect_candidate(proposal_id):
     folder, record, path = load_candidate(proposal_id)
     content = Path(record["candidate_content"])
     validate_candidate_tree(content)
-    actual = sha256_tree(content)
+    actual = sha256_tree(content, exclude_runtime_data=True)
+    manifest = file_manifest(content, exclude_runtime_data=True)
     repo = Path(record["repository_root"]) if record.get("editing_mode") == "in_place" else Path(record["candidate_worktree"])
     status = get_status(repo)
     base = record["base_commit"]
     return {
         "candidate_id": proposal_id, "editing_mode": record.get("editing_mode", "worktree"),
         "candidate_hash": actual, "hash_matches_record": actual == record.get("candidate_hash"),
+        "candidate_manifest": manifest,
+        "protected_paths": record.get("protected_paths", []),
         "branch": status.branch, "head": status.head, "dirty": status.dirty,
         "diff_stat": run_git(repo, ["diff", base, "--stat"]).stdout.strip(),
         "untracked": run_git(repo, ["ls-files", "--others", "--exclude-standard"]).stdout.splitlines(),
@@ -298,12 +333,31 @@ def evaluate_candidate(proposal_id, acceptance_evidence, regression_evidence):
                            "stderr": result.stderr[-6000:]})
         except subprocess.TimeoutExpired:
             checks.append({"name": name, "passed": False, "timed_out": True, "timeout_seconds": 120})
-    digest = sha256_tree(content)
+    digest = sha256_tree(content, exclude_runtime_data=True)
+    candidate_manifest = file_manifest(content, exclude_runtime_data=True)
+    candidate_inventory = inventory_skill(
+        content, repository=repo, skill_path=record["target_relative_path"]
+    )
+    inventory_path = folder / "candidate-inventory.json"
+    write_json(inventory_path, candidate_inventory)
+    unresolved_ignored = [
+        item["path"] for item in candidate_inventory["files"]
+        if item["git_status"] == "ignored" and item["diagnosis"] != "protected"
+    ]
+    if unresolved_ignored:
+        checks.append({
+            "name": "git_ignored_files", "passed": False,
+            "message": "Candidate contains non-protected Git-ignored files that would not be safely publishable",
+            "paths": unresolved_ignored[:50],
+        })
     status = "passed" if all(x["passed"] for x in checks) else "failed"
     evaluation = {
         "schema_version": "1.0", "evaluation_id": "FWE-" + proposal_id,
         "proposal_id": proposal_id, "skill_id": record["skill_id"],
-        "candidate_hash": digest, "status": status, "checks": checks,
+        "candidate_hash": digest, "candidate_manifest": candidate_manifest,
+        "inventory_path": str(inventory_path),
+        "protected_paths": record.get("protected_paths", []),
+        "status": status, "checks": checks,
         "acceptance_evidence": acceptance_evidence,
         "regression_evidence": regression_evidence,
         "evidence_mode": "human_supplied_attestation",
@@ -316,6 +370,8 @@ def evaluate_candidate(proposal_id, acceptance_evidence, regression_evidence):
     }
     write_json(folder / "evaluation.json", evaluation)
     record["candidate_hash"] = digest
+    record["candidate_manifest"] = candidate_manifest
+    record["candidate_inventory_path"] = str(inventory_path)
     record["status"] = "evaluated" if status == "passed" else "evaluation_failed"
     record["evaluated_at"] = utc_now()
     write_json(path, record)
@@ -332,7 +388,10 @@ def approve_candidate(proposal_id, approved_by, allowed_roots):
     evaluation = json.loads(evaluation_path.read_text(encoding="utf-8"))
     content = Path(record["candidate_content"])
     validate_candidate_tree(content)
-    digest = sha256_tree(content)
+    digest = sha256_tree(content, exclude_runtime_data=True)
+    current_manifest = file_manifest(content, exclude_runtime_data=True)
+    if evaluation.get("candidate_manifest") is not None and evaluation.get("candidate_manifest") != current_manifest:
+        raise ValueError("Evaluation file manifest does not match the current candidate tree")
     if evaluation.get("status") != "passed" or evaluation.get("candidate_hash") != digest:
         raise ValueError("Evaluation does not pass for the exact current candidate hash")
     repository = Path(record["repository_root"])
@@ -352,6 +411,12 @@ def approve_candidate(proposal_id, approved_by, allowed_roots):
         changed = run_git(repository, ["diff", "--name-only", f"{record['base_commit']}..{status.head}"]).stdout.splitlines()
         prefix = record["target_relative_path"].rstrip("/") + "/"
         outside = [name for name in changed if record["target_relative_path"] != "." and name != record["target_relative_path"] and not name.startswith(prefix)]
+        protected_changes = [name for name in changed if is_runtime_data_path(name)]
+        if protected_changes:
+            raise ValueError(
+                "Candidate commit modifies protected runtime/local-state paths: "
+                + ", ".join(protected_changes[:20])
+            )
         if not changed or outside:
             raise ValueError("Candidate branch must contain changes only within the authorized Skill path")
         if not approved_by.strip():
@@ -363,7 +428,8 @@ def approve_candidate(proposal_id, approved_by, allowed_roots):
             "schema_version": "1.1", "approval_mode": "in_place",
             "approval_id": "APR-" + hashlib.sha256((proposal_id + digest + status.head).encode("utf-8")).hexdigest()[:12],
             "skill_id": record["skill_id"], "candidate_id": proposal_id,
-            "candidate_hash": digest, "repository_root": str(repository),
+            "candidate_hash": digest, "candidate_manifest": current_manifest,
+            "exclude_runtime_data": True, "repository_root": str(repository),
             "destination": str(destination), "target_relative_path": record["target_relative_path"],
             "allowed_roots": [str(x) for x in allowed], "source_scope": record["source_scope"],
             "base_commit": record["base_commit"], "base_branch": record["base_branch"],
@@ -375,6 +441,8 @@ def approve_candidate(proposal_id, approved_by, allowed_roots):
         manifest = {
             "asset_id": record["skill_id"], "source_scope": record["source_scope"],
             "base_hash": record["base_tree_hash"],
+            "candidate_manifest": current_manifest,
+            "exclude_runtime_data": True,
         }
         approval = git_approve(
             repository=repository, destination=destination,
@@ -386,6 +454,7 @@ def approve_candidate(proposal_id, approved_by, allowed_roots):
     write_json(folder / "approval.json", approval)
     record["status"] = "approved"
     record["candidate_hash"] = digest
+    record["candidate_manifest"] = current_manifest
     if record.get("editing_mode") == "in_place":
         record["candidate_commit"] = approval["candidate_commit"]
     record["approved_at"] = utc_now()
@@ -428,8 +497,13 @@ def release_candidate(proposal_id):
         require_clean(repository)
         content = Path(record["candidate_content"])
         require_tracked_skill_files(repository, content)
-        if sha256_tree(content) != approval.get("candidate_hash"):
-            raise ValueError("In-place Skill content changed after approval")
+        current_manifest = file_manifest(content, exclude_runtime_data=True)
+        if (
+            sha256_tree(content, exclude_runtime_data=True) != approval.get("candidate_hash")
+            or (approval.get("candidate_manifest") is not None
+                and current_manifest != approval.get("candidate_manifest"))
+        ):
+            raise ValueError("In-place Skill file manifest changed after approval")
         base_ref = run_git(repository, ["rev-parse", f"refs/heads/{approval['base_branch']}"]).stdout.strip()
         if base_ref != approval["base_commit"]:
             raise ValueError("Release branch moved after approval; re-evaluate and approve again")
@@ -441,8 +515,13 @@ def release_candidate(proposal_id):
         if released_head != approval["candidate_commit"]:
             raise ValueError("Fast-forward did not produce the approved candidate commit")
         destination = repository if record["target_relative_path"] == "." else repository.joinpath(*PurePosixPath(record["target_relative_path"]).parts)
-        if sha256_tree(destination) != approval["candidate_hash"]:
-            raise ValueError("Published Skill tree hash differs from the approved candidate hash")
+        published_manifest = file_manifest(destination, exclude_runtime_data=True)
+        if (
+            sha256_tree(destination, exclude_runtime_data=True) != approval["candidate_hash"]
+            or (approval.get("candidate_manifest") is not None
+                and published_manifest != approval.get("candidate_manifest"))
+        ):
+            raise ValueError("Published Skill file manifest differs from the approved candidate")
         release_id = "REL-" + hashlib.sha256((proposal_id + released_head).encode("utf-8")).hexdigest()[:12]
         result = {
             "schema_version": "1.1", "release_id": release_id,
@@ -451,6 +530,8 @@ def release_candidate(proposal_id):
             "source_scope": record["source_scope"], "editing_mode": "in_place",
             "base_branch": approval["base_branch"], "base_commit": approval["base_commit"],
             "release_commit": released_head, "candidate_hash": approval["candidate_hash"],
+            "candidate_manifest": current_manifest, "published_manifest": published_manifest,
+            "protected_paths": record.get("protected_paths", []),
             "status": "released", "approved_by": approval["approved_by"],
             "released_at": utc_now(),
         }

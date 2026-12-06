@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from common import append_jsonl, file_manifest, has_symlink_component, is_within, iter_skill_files, parse_frontmatter, safe_component, sensitive_skill_files, sha256_tree, utc_now, write_json
+from common import append_jsonl, file_manifest, has_symlink_component, is_runtime_data_path, is_within, iter_skill_files, parse_frontmatter, safe_component, sensitive_skill_files, sha256_tree, utc_now, write_json
 from evolution_inventory import inventory_skill
 from git_ops import (
     GitError, create_branch, create_worktree, discover_repo, get_status, require_clean,
@@ -340,6 +340,16 @@ def evaluate_candidate(proposal_id, acceptance_evidence, regression_evidence):
     )
     inventory_path = folder / "candidate-inventory.json"
     write_json(inventory_path, candidate_inventory)
+    unresolved_ignored = [
+        item["path"] for item in candidate_inventory["files"]
+        if item["git_status"] == "ignored" and item["diagnosis"] != "protected"
+    ]
+    if unresolved_ignored:
+        checks.append({
+            "name": "git_ignored_files", "passed": False,
+            "message": "Candidate contains non-protected Git-ignored files that would not be safely publishable",
+            "paths": unresolved_ignored[:50],
+        })
     status = "passed" if all(x["passed"] for x in checks) else "failed"
     evaluation = {
         "schema_version": "1.0", "evaluation_id": "FWE-" + proposal_id,
@@ -401,6 +411,12 @@ def approve_candidate(proposal_id, approved_by, allowed_roots):
         changed = run_git(repository, ["diff", "--name-only", f"{record['base_commit']}..{status.head}"]).stdout.splitlines()
         prefix = record["target_relative_path"].rstrip("/") + "/"
         outside = [name for name in changed if record["target_relative_path"] != "." and name != record["target_relative_path"] and not name.startswith(prefix)]
+        protected_changes = [name for name in changed if is_runtime_data_path(name)]
+        if protected_changes:
+            raise ValueError(
+                "Candidate commit modifies protected runtime/local-state paths: "
+                + ", ".join(protected_changes[:20])
+            )
         if not changed or outside:
             raise ValueError("Candidate branch must contain changes only within the authorized Skill path")
         if not approved_by.strip():
