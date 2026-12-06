@@ -15,7 +15,7 @@ PACKAGE_ID = "skill-evolution"
 PACKAGE_VERSION = "1.0.0"
 SCRIPT_FILES = [
     "evolution_intake.py", "evolution_triage.py", "evolution_diagnose.py",
-    "evolution_proposal.py", "evolution_candidate.py", "install_skill_evolution.py", "common.py", "git_ops.py",
+    "evolution_proposal.py", "evolution_candidate.py", "install_skill_evolution.py", "migrate_evolution_workspace.py", "common.py", "git_ops.py",
     "git_release.py", "validate_skill.py", "validate_structure.py", "validate_references.py",
 ]
 SCHEMA_FILES = [
