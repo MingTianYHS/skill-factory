@@ -96,6 +96,7 @@ class FlywheelCandidateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo, workspace, proposal_path, proposal_id, baseline, base_branch = self._create_in_place_fixture(root)
+            baseline_tree_hash = candidate.sha256_tree(repo)
             old_workspace = candidate.WORKSPACE
             candidate.WORKSPACE = workspace
             try:
@@ -165,7 +166,9 @@ class FlywheelCandidateTests(unittest.TestCase):
                 rollback = candidate.rollback_release(release["release_id"])
                 self.assertEqual(rollback["status"], "rolled_back")
                 self.assertEqual(run_git(repo, ["branch", "--show-current"]).stdout.strip(), base_branch)
-                self.assertEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), baseline)
+                # Git revert creates a new commit; verify the Skill tree, not the HEAD SHA.
+                self.assertNotEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), baseline)
+                self.assertEqual(candidate.sha256_tree(repo), baseline_tree_hash)
             finally:
                 candidate.WORKSPACE = old_workspace
 
