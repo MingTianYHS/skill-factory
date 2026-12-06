@@ -5,7 +5,7 @@ import json
 import uuid
 from pathlib import Path
 
-from common import has_symlink_component, safe_component, utc_now, write_json
+from common import has_symlink_component, safe_component, utc_now, validate_json_schema, write_json
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -33,42 +33,46 @@ def create_proposal(*, skill_id, diagnosis_id, title, problem, scope, recommenda
         raise ValueError("Diagnosis is not eligible for a Skill change proposal")
     if not diagnosis.get("baseline_hash"):
         raise ValueError("Diagnosis has no verified baseline hash")
-    required = {
-        "title": title, "problem": problem, "scope": scope,
-        "recommendation": recommendation, "risk": risk, "rollback": rollback, "author": author,
-    }
-    if any(not isinstance(v, str) or not v.strip() for v in required.values()):
-        raise ValueError("All proposal text fields are required")
-    if not acceptance or not any(x.strip() for x in acceptance):
-        raise ValueError("At least one measurable acceptance criterion is required")
-    if not regression or not any(x.strip() for x in regression):
-        raise ValueError("At least one regression test is required")
-    return {
+    def normalized_text(value):
+        return value.strip() if isinstance(value, str) else value
+
+    def normalized_items(values):
+        if not isinstance(values, (list, tuple)):
+            return values
+        return [
+            item.strip() if isinstance(item, str) else item
+            for item in values
+            if not (isinstance(item, str) and not item.strip())
+        ]
+
+    record = {
         "schema_version": "1.0",
         "proposal_id": proposal_id,
         "skill_id": skill_id,
         "observation_id": diagnosis["observation_id"],
         "diagnosis_id": diagnosis_id,
         "status": "draft",
-        "title": title.strip(),
-        "problem_statement": problem.strip(),
-        "change_scope": scope.strip(),
-        "recommendation": recommendation.strip(),
+        "title": normalized_text(title),
+        "problem_statement": normalized_text(problem),
+        "change_scope": normalized_text(scope),
+        "recommendation": normalized_text(recommendation),
         "cause": diagnosis["cause"],
         "confidence": diagnosis["confidence"],
         "facts": diagnosis["facts"],
         "hypotheses": diagnosis["hypotheses"],
         "evidence_references": diagnosis["reviewed_evidence_references"],
         "baseline_hash": diagnosis["baseline_hash"],
-        "acceptance_criteria": [x.strip() for x in acceptance if x.strip()],
-        "regression_tests": [x.strip() for x in regression if x.strip()],
-        "risk": risk.strip(),
-        "rollback_plan": rollback.strip(),
-        "author": author.strip(),
+        "acceptance_criteria": normalized_items(acceptance),
+        "regression_tests": normalized_items(regression),
+        "risk": normalized_text(risk),
+        "rollback_plan": normalized_text(rollback),
+        "author": normalized_text(author),
         "approval": None,
         "created_at": utc_now(),
-        "history": [{"status": "draft", "actor": author.strip(), "at": utc_now()}],
+        "history": [{"status": "draft", "actor": normalized_text(author), "at": utc_now()}],
     }
+    validate_json_schema(record, ROOT / "schemas" / "evolution-proposal.schema.json")
+    return record
 
 
 def main(argv=None):
