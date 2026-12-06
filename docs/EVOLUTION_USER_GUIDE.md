@@ -1,4 +1,4 @@
-# Skill Feedback Flywheel — end-to-end operator guide
+# Skill Evolution — end-to-end operator guide
 
 This guide describes the current executable prototype from a user report through an approved local Git release. It is a manual, human-in-the-loop workflow. It does not collect passive DSH telemetry.
 
@@ -17,7 +17,7 @@ No DSH runtime hook is assumed. The reporter supplies the event description, exp
 ## 1. Intake: turn a report into an Observation
 
 ```bash
-python scripts/flywheel_intake.py \
+python scripts/evolution_intake.py \
   --report "有时会遗漏最后的检查步骤" \
   --skill-id example-skill \
   --expected "完成任务后执行最终检查" \
@@ -27,12 +27,12 @@ python scripts/flywheel_intake.py \
   --run-id "run-2026-017"
 ```
 
-Omit unknown version/run identifiers; they remain null. If you provide `--skill-path` outside this Factory/package directory, also provide `--allowed-root` as the explicit authorized root containing that Skill. The CLI performs bounded, read-only frontmatter and Git inspection within that root. The CLI does not guess an identity. It stores `workspace/flywheel/observations/<skill-id>.jsonl`.
+Omit unknown version/run identifiers; they remain null. If you provide `--skill-path` outside this Factory/package directory, also provide `--allowed-root` as the explicit authorized root containing that Skill. The CLI performs bounded, read-only frontmatter and Git inspection within that root. The CLI does not guess an identity. It stores `workspace/evolution/observations/<skill-id>.jsonl`.
 
 ## 2. Triage: decide whether evidence is ready for diagnosis
 
 ```bash
-python scripts/flywheel_triage.py --skill-id example-skill
+python scripts/evolution_triage.py --skill-id example-skill
 ```
 
 - `invalid_observation`: fix or re-submit the malformed record.
@@ -53,7 +53,7 @@ git -C /path/to/skill-repository rev-parse HEAD
 The status command should produce no changes. Record the exact 40–128 character commit hash. Then:
 
 ```bash
-python scripts/flywheel_diagnose.py \
+python scripts/evolution_diagnose.py \
   --skill-id example-skill \
   --observation-id OBS-<id-from-intake> \
   --cause skill_design \
@@ -66,12 +66,12 @@ python scripts/flywheel_diagnose.py \
   --baseline-hash <verified-git-commit>
 ```
 
-Use cause `user_input`, `external_tool`, `model_host`, or `unknown` when appropriate. Only `skill_design` with medium/high confidence, human-reviewed evidence, and a baseline hash is proposal-eligible. Diagnosis records append to `workspace/flywheel/diagnoses/<skill-id>.jsonl`.
+Use cause `user_input`, `external_tool`, `model_host`, or `unknown` when appropriate. Only `skill_design` with medium/high confidence, human-reviewed evidence, and a baseline hash is proposal-eligible. Diagnosis records append to `workspace/evolution/diagnoses/<skill-id>.jsonl`.
 
 ## 4. Proposal: define a small, testable change
 
 ```bash
-python scripts/flywheel_proposal.py \
+python scripts/evolution_proposal.py \
   --skill-id example-skill \
   --diagnosis-id DIA-<id-from-diagnosis> \
   --title "Clarify final verification" \
@@ -85,14 +85,14 @@ python scripts/flywheel_proposal.py \
   --author "reviewer-id"
 ```
 
-The output is a draft in `workspace/flywheel/proposals/<proposal-id>.json`. Review its scope, risks, acceptance criteria, regression cases, evidence, and baseline. Drafting is not acceptance.
+The output is a draft in `workspace/evolution/proposals/<proposal-id>.json`. Review its scope, risks, acceptance criteria, regression cases, evidence, and baseline. Drafting is not acceptance.
 
 ## 5. Candidate: explicitly accept and isolate edits
 
 For a standalone Skill repository:
 
 ```bash
-python scripts/flywheel_candidate.py prepare \
+python scripts/evolution_candidate.py prepare \
   --proposal-id FPR-<proposal-id> \
   --repo /path/to/skill-repository \
   --skill-path . \
@@ -112,13 +112,13 @@ The current repository HEAD must exactly match the proposal's baseline commit an
 Inspect the candidate:
 
 ```bash
-python scripts/flywheel_candidate.py inspect --proposal-id FPR-<proposal-id>
+python scripts/evolution_candidate.py inspect --proposal-id FPR-<proposal-id>
 ```
 
 ## 6. Regression: evaluate and record evidence
 
 ```bash
-python scripts/flywheel_candidate.py evaluate \
+python scripts/evolution_candidate.py evaluate \
   --proposal-id FPR-<proposal-id> \
   --acceptance-evidence "Executed acceptance case A; final verification was present" \
   --regression-evidence "Executed regression case B; prior behavior remained intact"
@@ -129,7 +129,7 @@ The CLI runs metadata, structure, and local-reference validators with timeouts. 
 ## 7. Approval: bind a human decision to the exact hash
 
 ```bash
-python scripts/flywheel_candidate.py approve \
+python scripts/evolution_candidate.py approve \
   --proposal-id FPR-<proposal-id> \
   --approved-by "authorized-approver" \
   --allowed-root /path/to/approved/repository-root
@@ -140,28 +140,28 @@ The approval binds candidate hash, repository, destination, base commit/branch, 
 ## 8. Release and rollback
 
 ```bash
-python scripts/flywheel_candidate.py release --proposal-id FPR-<proposal-id>
-python scripts/flywheel_candidate.py rollback --release-id REL-<release-id>
+python scripts/evolution_candidate.py release --proposal-id FPR-<proposal-id>
+python scripts/evolution_candidate.py rollback --release-id REL-<release-id>
 ```
 
 Release creates a Git commit and fast-forwards the original local branch after rechecking the exact approval, clean repository state, destination, and hashes. It does **not** automatically push to a remote. Use your repository's normal reviewed push/PR process if remote publication is required. Rollback creates a guarded Git revert and refuses to overwrite subsequent changes; it also does not push remotely.
 
 ## 9. Observe outcomes and start the next cycle
 
-After a real use, submit a new Observation with `flywheel_intake.py`, linking the released version and run identifier only when known. Triage it and compare the outcome against the proposal's acceptance criteria. Do not claim improvement solely because static tests passed or a release succeeded.
+After a real use, submit a new Observation with `evolution_intake.py`, linking the released version and run identifier only when known. Triage it and compare the outcome against the proposal's acceptance criteria. Do not claim improvement solely because static tests passed or a release succeeded.
 
 ## Data locations
 
 | Record | Path |
 |---|---|
-| Observations | `workspace/flywheel/observations/<skill-id>.jsonl` |
-| Triage | `workspace/flywheel/triage/<skill-id>.jsonl` |
-| Diagnoses | `workspace/flywheel/diagnoses/<skill-id>.jsonl` |
-| Proposals | `workspace/flywheel/proposals/<proposal-id>.json` |
-| Candidates / evaluations / approvals | `workspace/flywheel/candidates/<proposal-id>/` |
-| Releases | `workspace/flywheel/releases/<release-id>.json` |
+| Observations | `workspace/evolution/observations/<skill-id>.jsonl` |
+| Triage | `workspace/evolution/triage/<skill-id>.jsonl` |
+| Diagnoses | `workspace/evolution/diagnoses/<skill-id>.jsonl` |
+| Proposals | `workspace/evolution/proposals/<proposal-id>.json` |
+| Candidates / evaluations / approvals | `workspace/evolution/candidates/<proposal-id>/` |
+| Releases | `workspace/evolution/releases/<release-id>.json` |
 
-These are Flywheel-owned records and remain separate from legacy Factory `workspace/feedback` and `workspace/analysis` stores.
+These are Evolution-owned records and remain separate from legacy Factory `workspace/feedback` and `workspace/analysis` stores.
 
 ## Stop conditions
 
