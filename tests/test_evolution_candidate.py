@@ -71,5 +71,104 @@ class FlywheelCandidateTests(unittest.TestCase):
                 candidate.WORKSPACE = old
 
 
+    def _create_in_place_fixture(self, root, proposal_id="FPR-987654321abc"):
+        repo = root / "skill-repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", str(repo)], check=True, capture_output=True)
+        run_git(repo, ["config", "user.email", "test@example.invalid"])
+        run_git(repo, ["config", "user.name", "Flywheel Test"])
+        (repo / "SKILL.md").write_text("---\nname: Demo\n---\n# Demo\n", encoding="utf-8")
+        run_git(repo, ["add", "SKILL.md"])
+        run_git(repo, ["commit", "-m", "baseline"])
+        baseline = run_git(repo, ["rev-parse", "HEAD"]).stdout.strip()
+        base_branch = run_git(repo, ["branch", "--show-current"]).stdout.strip()
+        workspace = root / "workspace" / "evolution"
+        proposals = workspace / "proposals"
+        proposals.mkdir(parents=True)
+        proposal_path = proposals / (proposal_id + ".json")
+        proposal_path.write_text(json.dumps({
+            "proposal_id": proposal_id, "skill_id": "demo", "baseline_hash": baseline,
+            "status": "draft", "history": []
+        }), encoding="utf-8")
+        return repo, workspace, proposal_path, proposal_id, baseline, base_branch
+
+    def test_in_place_requires_ack_and_switches_only_to_new_candidate_branch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo, workspace, proposal_path, proposal_id, baseline, base_branch = self._create_in_place_fixture(root)
+            old_workspace = candidate.WORKSPACE
+            candidate.WORKSPACE = workspace
+            try:
+                with self.assertRaisesRegex(ValueError, "acknowledge-live-checkout"):
+                    candidate.prepare_candidate(
+                        proposal_id=proposal_id, repository=repo, skill_path=".",
+                        source_scope="user", accepted_by="test-reviewer",
+                        editing_mode="in_place"
+                    )
+                self.assertEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), baseline)
+                self.assertEqual(run_git(repo, ["branch", "--show-current"]).stdout.strip(), base_branch)
+
+                record = candidate.prepare_candidate(
+                    proposal_id=proposal_id, repository=repo, skill_path=".",
+                    source_scope="user", accepted_by="test-reviewer",
+                    editing_mode="in_place", acknowledge_live_checkout=True
+                )
+                self.assertEqual(record["editing_mode"], "in_place")
+                self.assertIsNone(record["candidate_worktree"])
+                self.assertEqual(Path(record["candidate_content"]).resolve(), repo.resolve())
+                self.assertEqual(run_git(repo, ["branch", "--show-current"]).stdout.strip(), record["candidate_branch"])
+                worktrees = run_git(repo, ["worktree", "list", "--porcelain"]).stdout.splitlines()
+                self.assertEqual(sum(line.startswith("worktree ") for line in worktrees), 1)
+            finally:
+                candidate.WORKSPACE = old_workspace
+
+    def test_in_place_candidate_commit_approval_fast_forward_and_revert(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo, workspace, proposal_path, proposal_id, baseline, base_branch = self._create_in_place_fixture(root)
+            old_workspace = candidate.WORKSPACE
+            candidate.WORKSPACE = workspace
+            try:
+                record = candidate.prepare_candidate(
+                    proposal_id=proposal_id, repository=repo, skill_path=".",
+                    source_scope="user", accepted_by="test-reviewer",
+                    editing_mode="in_place", acknowledge_live_checkout=True
+                )
+                skill_file = repo / "SKILL.md"
+                skill_file.write_text("---\nname: Demo\n---\n# Demo\n\nImproved workflow.\n", encoding="utf-8")
+                run_git(repo, ["add", "--", "SKILL.md"])
+                run_git(repo, ["commit", "-m", "Improve demo Skill"])
+                candidate_hash = candidate.sha256_tree(repo)
+
+                folder = candidate.candidate_dir(proposal_id)
+                (folder / "evaluation.json").write_text(json.dumps({
+                    "status": "passed", "candidate_hash": candidate_hash
+                }), encoding="utf-8")
+                record["candidate_hash"] = candidate_hash
+                record["status"] = "evaluated"
+                candidate.write_json(folder / "candidate.json", record)
+                proposal = json.loads(proposal_path.read_text(encoding="utf-8"))
+                proposal["status"] = "evaluated"
+                proposal_path.write_text(json.dumps(proposal), encoding="utf-8")
+
+                approval = candidate.approve_candidate(proposal_id, "test-approver", [str(repo)])
+                self.assertEqual(approval["approval_mode"], "in_place")
+                approved_commit = approval["candidate_commit"]
+                self.assertEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), approved_commit)
+
+                release = candidate.release_candidate(proposal_id)
+                self.assertEqual(release["release_commit"], approved_commit)
+                self.assertEqual(run_git(repo, ["branch", "--show-current"]).stdout.strip(), base_branch)
+                self.assertEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), approved_commit)
+                self.assertEqual(candidate.sha256_tree(repo), candidate_hash)
+
+                rollback = candidate.rollback_release(release["release_id"])
+                self.assertEqual(rollback["status"], "rolled_back")
+                self.assertEqual(run_git(repo, ["branch", "--show-current"]).stdout.strip(), base_branch)
+                self.assertEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), baseline)
+            finally:
+                candidate.WORKSPACE = old_workspace
+
+
 if __name__ == "__main__":
     unittest.main()
