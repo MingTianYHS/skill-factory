@@ -50,7 +50,7 @@ For Git-managed Skills, use the actual Skill files in a branch. The default is a
 - Verify the source repository is clean, non-detached, and at the exact proposal baseline before Worktree creation.
 - If the Skill is inside a parent project repository, edit only the authorized Skill-relative path; do not create a nested repository.
 
-The existing candidate/release workflow is Worktree-based. An in-place branch editing mode is a separate operational option and must not be claimed as implemented until its explicit state checks and tests exist.
+The candidate CLI supports both `worktree` and `in_place` modes. Worktree is the default: it provides a separate working directory attached to the same repository. In-place is opt-in via `--editing-mode in_place --acknowledge-live-checkout`; it switches the current checkout to a new branch and therefore must not be used while a live Agent may read the Skill. In-place candidates must be sealed in exactly one commit containing changes only within the authorized Skill path.
 
 ## 6. Validate and review
 
