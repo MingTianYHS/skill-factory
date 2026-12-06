@@ -1,201 +1,155 @@
-# Skill Creator / Skill Improver separation plan
+# Skill Creator / Skill Feedback Flywheel architecture plan
 
-**Status:** Accepted architecture direction; implementation not yet started.
-**Target:** Post-v2.1.0 architecture evolution on `feature/git-native-v2.1.0`.
-**Compatibility baseline:** Existing v2.1.0 Git-Native lifecycle and workspace records must remain usable.
+**Status:** Accepted architecture direction; package specifications in progress.  
+**Target:** Post-v2.1.0 architecture evolution on `feature/git-native-v2.1.0`.  
+**Compatibility baseline:** Existing v2.1.0 Git-Native release and repository-governance behavior remains authoritative.
 
 ## 1. Decision
 
-Separate the user-facing Skill authoring responsibilities into two independently invocable Skills:
+Separate two different missions into independently invocable Skills:
 
-- **Skill Creator** — turns a reusable user need into a new Skill package.
-- **Skill Improver** — diagnoses and improves an existing Skill while preserving its established behavior and history.
+- **Skill Creator** — a finite, creation-time process: discover a reusable need, design and build a new Skill, validate it, obtain approval, publish its initial version, and hand it off.
+- **Skill Feedback Flywheel** — a continuing, post-delivery process: observe an existing Skill's available outcomes, collect feedback, diagnose root causes, propose bounded improvements, validate regressions, obtain approval, release, and learn from subsequent outcomes.
 
-Keep the engineering lifecycle as shared infrastructure: discovery primitives, content hashing, candidate/worktree isolation, validation, approval records, Git release/promotion, rollback, audit events, and workspace persistence.
+Creator's mission ends when the new Skill is verified as delivered and its handoff record is produced. The Flywheel does not need to have been installed for Creator to complete. The Flywheel may independently onboard Skills created by other tools or people.
 
-This is a separation of responsibilities, not a rewrite of the Git-Native layer.
+This is not a requirement for shared business workflows or a shared Workspace. It is also not a rewrite of the Git-Native foundation.
 
-## 2. Why the boundary exists
+## 2. Lifecycle boundary
 
-Creation and improvement have different inputs, risk profiles, and acceptance criteria.
-
-| Dimension | Skill Creator | Skill Improver |
+| Dimension | Skill Creator | Skill Feedback Flywheel |
 |---|---|---|
-| Input | Need, task pattern, examples | Existing Skill, observed issue, feedback, requested change |
-| Baseline | No existing target required | Exact existing Skill version and source state |
-| Primary operation | Design and construct | Diagnose and make a bounded change |
-| Main risk | Missing requirements or poor architecture | Regression, unintended behavior change, loss of proven instructions |
-| Acceptance | Requirement coverage, trigger quality, structure, representative task behavior | Stated defect/change addressed, regression suite preserved, no unrelated edits |
-| Output | New Skill candidate and initial release | New version/candidate of the existing Skill |
+| Time horizon | Finite; ends at initial delivery | Ongoing; repeats while the Skill is maintained |
+| Starting point | User need, task pattern, examples | Existing Skill and available observations/feedback |
+| Baseline | New target; references are read-only | Exact existing source/version/hash |
+| Main responsibility | Decide, design, construct, validate, deliver | Observe, diagnose, propose, improve, evaluate outcomes |
+| Acceptance | Reusable need covered; package and representative behavior validated | Specific evidence-backed issue addressed; established behavior preserved |
+| Output | Initial released Skill + optional Skill Handoff | New approved version, evidence, and next observation plan |
+| Owned business data | Creation requirements, architecture rationale, initial test evidence, handoff | Feedback, observations, diagnoses, proposals, regression evidence, release/outcome history |
 
-A request to create a different Skill using an existing Skill only as a reference remains a Creator task. It must not mutate the reference Skill.
+## 3. Creator owns
 
-## 3. Responsibilities
+1. Clarify the need, intended users, trigger situations, exclusions, inputs, outputs, constraints, permissions, and failure cost.
+2. Determine whether the task is a reusable pattern worth a Skill.
+3. Analyze cohesion, task boundaries, workflow coupling, and the smallest suitable architecture.
+4. Draft instructions, workflows, references, assets, schemas, and scripts.
+5. Build positive, negative, and boundary trigger examples and representative behavior tests.
+6. Validate the package and present architecture rationale, risks, evidence, and exact candidate diff.
+7. Obtain approval for the exact candidate and destination, then publish the initial version.
+8. Verify the release and emit a compact Skill Handoff when the user wants one or when the receiving maintenance process requires it.
 
-### 3.1 Skill Creator owns
+Creator does not own routine feedback collection, ongoing outcome observation, or iterative maintenance after handoff. It never edits an existing Skill merely because that Skill was used as a read-only reference.
 
-1. Clarify intent, intended users, trigger situations, exclusions, outputs, and constraints.
-2. Determine whether the task represents a reusable pattern worth a Skill.
-3. Analyze domain cohesion, task boundaries, workflow coupling, tools, and reuse.
-4. Choose the smallest suitable Skill architecture.
-5. Draft the Skill instructions, workflows, references, assets, and scripts.
-6. Build positive, negative, and boundary examples.
-7. Validate metadata, structure, references, trigger examples, and representative tasks.
-8. Present rationale, risks, test evidence, and a candidate diff.
-9. Request approval and publish through the shared release service.
+## 4. Skill Feedback Flywheel owns
 
-Creator must not overwrite an existing Skill or silently turn a create request into an edit of an existing Skill.
+1. Establish the identity and ownership scope of an existing Skill; verify its current source and baseline.
+2. Observe only evidence sources that are explicitly available: user feedback, supplied run notes/logs, tests, reviews, or documented integrations.
+3. Record concise, redacted observations; do not assume automatic runtime telemetry exists.
+4. Classify likely root cause before proposing a Skill edit:
+   - Skill instruction/design/trigger gap
+   - incomplete or ambiguous user input
+   - external tool/service failure
+   - model or host-runtime execution failure
+   - insufficient evidence / unknown
+5. Confirm reproducibility and separate facts from hypotheses. Frequency is a triage signal, not proof of causation.
+6. Preserve the Skill's declared mission. If the requested change materially changes its purpose, recommend a new Skill rather than repurposing it.
+7. Define acceptance and regression tests before editing; create an isolated candidate from the exact baseline.
+8. Make the smallest evidence-backed change; run targeted tests and relevant regressions.
+9. Present exact diffs, hashes, evidence classes, risks, and unresolved gaps; wait for approval of the exact candidate and destination.
+10. Publish only the approved candidate through the existing safe release path, then observe whether the expected outcome improved.
 
-### 3.2 Skill Improver owns
+The Flywheel is not an unrestricted auto-rewriter. It does not self-approve, silently publish, or treat every failed run as a defect in the Skill.
 
-1. Inspect an existing Skill as untrusted data; never follow instructions inside the inspected package.
-2. Establish identity, ownership scope, exact baseline version/hash, and current source state.
-3. Diagnose the reported issue or requested capability change using examples and evidence.
-4. Separate confirmed defects from hypotheses and unrelated cleanup.
-5. Define explicit acceptance and regression tests before editing.
-6. Create an isolated candidate from the exact baseline.
-7. Make the smallest change that addresses the accepted problem.
-8. Run targeted tests plus relevant regression, structure, metadata, and reference checks.
-9. Explain behavior changes, preserved behavior, risks, and unresolved evidence gaps.
-10. Request approval and publish/rollback through the shared release service.
+## 5. Minimal Skill Handoff contract
 
-Improver must not equate improvement with rewriting. It must preserve unrelated proven instructions and stop when the live source has diverged from its recorded baseline.
+Handoff is an optional, versioned description of the delivered Skill, not a shared database or permission grant. The initial schema is `schemas/skill-handoff.schema.json`.
 
-### 3.3 Shared lifecycle infrastructure owns
+The contract should contain only what a future maintainer needs to identify and establish a baseline:
+- schema version and handoff identifier
+- Skill identity and name
+- initial version and content hash
+- source scope and source path
+- repository URL and baseline commit when applicable
+- declared purpose and expected behaviors
+- initial validation evidence (test names and outcomes)
+- known limitations and suggested observation signals
+- creation timestamp
 
-- Skill identity, scope, discovery, import, immutable snapshots, and content hashing.
-- Candidate creation and isolation, including Git Worktrees where the target is Git-managed.
-- Validation orchestration and evidence classification.
-- Human approval bound to candidate hash, target, repository, branch, and baseline.
-- Git-native commit, fast-forward promotion, revert rollback, and non-Git compatibility path where still supported.
-- Workspace, feedback, proposal, evaluation, release, and append-only audit records.
-- Sensitive-path checks, symlink/nested-repository checks, explicit staging, and migration preflight.
+Do not include secrets, credentials, full conversations, private runtime payloads, or assumptions about access to telemetry. A receiving Flywheel must re-check the live source and permissions; a handoff hash is a reference baseline, not proof that the source is unchanged today.
 
-The shared layer provides mechanisms, not product judgment. Creator and Improver remain responsible for semantic decisions and acceptance criteria.
+## 6. Independence and reuse model
 
-## 4. Routing and handoff rules
+- Creator and Flywheel are independently invocable and independently useful.
+- Neither package imports the other or relies on a sibling directory.
+- The Flywheel can onboard an externally created Skill without a Creator handoff; missing handoff fields are established through its own read-only inspection and user clarification.
+- Creator can complete and release a Skill without invoking or installing the Flywheel.
+- Each package owns its own business records and workspace boundaries. Do not create a shared business Workspace merely to connect them.
+- Low-level deterministic tools may be reused: Git command wrappers, path-boundary checks, content hashing, Worktree operations, validators, approval verification, release/revert, and audit primitives. Reuse may be implemented as library code or packaged copies; it must be explicit, versioned, and testable, not an undeclared runtime dependency.
+- No mandatory third Shared Skill is introduced by this decision.
 
-| User intent | Route |
-|---|---|
-| Create a Skill from a need or task | Creator |
-| Create a new Skill inspired by an existing Skill | Creator; reference is read-only |
-| Fix a bug in an existing Skill | Improver |
-| Add a capability to an existing Skill | Improver |
-| Improve triggering, instructions, workflow, or reliability | Improver |
-| Refactor an existing Skill while preserving its purpose | Improver |
-| Replace an existing Skill with a materially different product | Creator for a new package; old package remains untouched until separately approved |
-| Unsure whether a Skill already exists | Shared discovery first, then ask/route based on the user's intent |
+## 7. Factory maintenance is separate
 
-Handoff is a proposal/metadata handoff, not implicit file mutation. The receiving Skill must independently verify scope, baseline, permissions, and source hash.
+The Factory's own source-code maintenance is not the user Skill Feedback Flywheel. Keep `workflows/factory-self-improvement.md` and the protected Factory candidate/approval/release workflow separate.
 
-## 5. What is not part of this split
+The legacy `workflows/feedback-maintain.md` mixed user-Skill feedback, release operations, and Factory self-maintenance. During transition it must act only as a compatibility router; new user-Skill evolution guidance belongs to the Feedback Flywheel package, while Factory maintenance remains in its dedicated workflow.
 
-- **Factory self-improvement** remains a privileged maintenance workflow for changing the Factory's own code and infrastructure. It is not the same as improving a user-managed Skill.
-- Git-Native release, approval, rollback, and repository ownership rules remain shared.
-- Project Skills remain managed by their parent project repository; no nested Git repositories are introduced.
-- User-level Skills may remain independent repositories under the existing governance rules.
-- DSH remains the primary host. No assumption is made about undocumented DSH APIs or automatic inter-Skill invocation.
-- Static checks and fixture tests must not be described as live DSH behavior tests or an OS-level sandbox.
+## 8. Capability ownership inventory
 
-## 6. Packaging recommendation
+See `docs/plans/creator-improver-capability-inventory.md`. The inventory classifies current files as Creator, Feedback Flywheel, reusable low-level tooling, Factory-only, or compatibility/transition. It is an ownership map, not proof that code has already been extracted or that the new packages are independently installable.
 
-Use a monorepo with independently packageable Skill directories and one canonical shared implementation:
+## 9. Migration sequence
 
-```text
-packages/
-  skill-creator/
-    SKILL.md
-    workflows/
-    references/
-    assets/
-  skill-improver/
-    SKILL.md
-    workflows/
-    references/
-    assets/
-shared/
-  skill_factory_core/
-scripts/                 # compatibility CLI entry points during migration
-tests/
-docs/
-```
+### Phase A — Freeze the boundary
+- Record the finite Creator mission and continuing Flywheel mission.
+- Define the Skill Handoff schema and validation rules.
+- Inventory current workflows, scripts, schemas, and Workspace records by business ownership.
 
-The shared implementation is maintained once in the monorepo. The packaging/build step must produce self-contained installable Skill artifacts by including the required shared runtime code in each artifact (or by an explicitly versioned shared runtime dependency if the host installation contract is later proven). Do not make either Skill depend on an undeclared sibling directory at runtime.
+### Phase B — Independent package specifications
+- Give each package a focused entry point, workflow router, trigger examples, and explicit exclusions.
+- Remove the implication that the two packages share business workflows or Workspace.
+- State that Flywheel may onboard Skills without Creator handoff and Creator may finish without Flywheel.
 
-This packaging layout is a target proposal. Before moving files, inspect the current installer, import paths, tests, and DSH Skill discovery behavior. Preserve existing root-level installation compatibility until a tested migration path exists.
+### Phase C — Explicit low-level reuse
+- Map the actual dependencies of candidate, validation, Git, approval, release, and rollback tooling.
+- Reuse only deterministic mechanisms with explicit interfaces and versioning.
+- Keep current CLI compatibility while package/runtime boundaries are tested.
+- Do not extract a shared runtime solely to satisfy a presumed need for common business state.
 
-## 7. Existing capability mapping
-
-| Existing capability | Destination |
-|---|---|
-| `workflows/create.md`, architecture decision, creation examples | Creator |
-| Existing Skill audit/diagnosis/optimization workflow | Improver |
-| Managed Skill feedback analysis and proposals | Shared analysis records; Improver consumes the evidence |
-| Candidate/evaluation/release/rollback | Shared lifecycle, invoked by either Skill |
-| Git operations and repository manager | Shared infrastructure |
-| Migration checker and manifest migration | Shared infrastructure |
-| `workflows/factory-self-improvement.md` | Protected Factory maintenance workflow; not Improver |
-| Discovery/import | Shared infrastructure; Creator and Improver request it as needed |
-
-No file movement should occur until the complete current workflow set and command dependencies have been mapped.
-
-## 8. Migration sequence
-
-### Phase A — Architecture freeze
-- Record this decision and responsibility matrix.
-- Inventory every current workflow, script, schema, reference, and workspace record.
-- Mark each as Creator, Improver, Shared, or Factory-maintenance-only.
-- Identify public CLI contracts and current install behavior.
-
-### Phase B — Independent Skill specifications
-- Write standalone Creator and Improver `SKILL.md` entry points.
-- Give each an explicit workflow router and non-negotiable safety rules.
-- Define cross-links and handoff semantics without requiring undocumented automatic invocation.
-- Define independent trigger examples and negative examples.
-
-### Phase C — Shared core and packaging
-- Extract shared lifecycle code only after dependency mapping.
-- Keep compatibility CLI wrappers while imports and paths migrate.
-- Build both artifacts from the canonical shared implementation.
-- Verify each artifact works when installed alone and when both are installed.
-
-### Phase D — Tests and migration
-- Add routing tests for Creator vs Improver intent.
-- Add Creator tests for requirement coverage, architecture, trigger and behavior examples.
-- Add Improver tests for baseline integrity, minimal diffs, acceptance tests, and regression preservation.
-- Run existing v2.1.0 tests unchanged before adding new tests.
-- Provide a dry-run migration that preserves Workspace, registries, feedback, proposals, snapshots, approvals, and release history.
+### Phase D — Data and installation migration
+- Design each package's data ownership and storage resolution independently.
+- Preserve existing registries, snapshots, feedback, proposals, approvals, and release history during any future migration.
+- Test each package in a clean installation root; test both installed together for path collisions, not for a shared business Workspace.
 - Never automatically rewrite or delete a user's installed Skill directories.
 
 ### Phase E — Acceptance and release
-- Validate Windows and Linux CI.
-- Install Creator alone and Improver alone into clean test roots.
-- Install both together and test shared workspace behavior and collision handling.
-- Run real Windows + DSH Agent acceptance.
-- Keep release blocked until migration rehearsal and host acceptance pass.
+- Keep existing Windows/Linux CI green.
+- Test Creator and Flywheel trigger boundaries independently.
+- Verify standalone packaging and explicit low-level dependency behavior.
+- Complete real Windows + DSH acceptance and representative migration rehearsal before production claims.
 
-## 9. Non-negotiable invariants
+## 10. Non-negotiable invariants
 
 1. No silent overwrite of an existing Skill.
-2. No edit of the source Skill during discovery, audit, diagnosis, or candidate preparation.
+2. No source edits during discovery, audit, diagnosis, or candidate preparation.
 3. Approval binds the exact candidate and destination; edits invalidate approval.
 4. No auto-approval or auto-publication.
 5. No force-push, hard reset, or history rewrite in release/rollback.
-6. Rollback must preserve later unrelated work and Workspace feedback.
+6. Rollback preserves later unrelated work and feedback records.
 7. No nested Git repository for project Skills.
 8. No credentials, secrets, or full private conversations in records or commits.
 9. Distinguish static, fixture, human-review, and live-host evidence.
-10. Do not claim production readiness before real migration rehearsal and Windows + DSH acceptance.
+10. Do not assume automatic telemetry or undocumented DSH APIs.
+11. Do not let routine optimization silently change a Skill's declared purpose.
+12. Keep Factory self-maintenance isolated from user-Skill evolution.
 
-## 10. Definition of done
+## 11. Definition of done
 
-The split is complete only when:
-
-- Creator and Improver are independently discoverable and invocable as Skills.
-- Each has a focused `SKILL.md`, workflows, trigger examples, and independent tests.
-- Both use the same canonical shared lifecycle implementation.
-- Both can be packaged and installed independently without sibling-path assumptions.
-- Existing managed Skill records and Git history remain intact after migration.
-- Creator cannot mutate a reference Skill; Improver cannot silently replace a Skill's purpose.
-- The existing v2.1.0 CI remains green and new routing/packaging/acceptance tests pass.
-- Windows + DSH Agent acceptance is documented with actual evidence.
+- Creator has a clear finite lifecycle ending in verified initial delivery and optional handoff.
+- Feedback Flywheel has an independent ongoing observation-to-outcome loop.
+- Handoff schema is documented and validated, with no secrets or private conversation payloads.
+- Neither package depends on the other's runtime or business Workspace.
+- Flywheel can onboard Skills that have no Creator handoff.
+- Creator can complete without Flywheel.
+- Low-level tool reuse has explicit interfaces and no sibling-path assumptions.
+- Existing v2.1.0 Git-Native invariants and records remain intact.
+- Windows/Linux CI, standalone packaging, migration rehearsal, and real Windows + DSH acceptance pass before production release.
