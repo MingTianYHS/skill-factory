@@ -15,7 +15,7 @@ Default outputs:
 - `dist/skill-feedback-flywheel/`
 - `dist/skill-feedback-flywheel.zip`
 
-The builder refuses to overwrite existing outputs and writes a SHA-256 file manifest. It does not include Workspace data, credentials, or user feedback records.
+The builder refuses to overwrite existing outputs and writes a SHA-256 file manifest. It does not include Workspace data, credentials, or user feedback records. After the full CI matrix passes, GitHub Actions also builds the ZIP and uploads it as a workflow artifact (14-day retention); open the successful CI run's Artifacts section to retrieve that exact tested package.
 
 ## Install
 
