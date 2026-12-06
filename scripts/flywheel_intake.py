@@ -164,6 +164,8 @@ def build_observation(report, *, skill_id=None, skill_path=None, expected=None, 
     context = {}
     if skill_path:
         context = inspect_skill(skill_path, repo_root)
+    if skill_id and context.get("skill_id") and skill_id != context.get("skill_id"):
+        raise ValueError("Explicit Skill ID conflicts with the ID in SKILL.md frontmatter")
     resolved_id = skill_id or context.get("skill_id")
     if not resolved_id:
         raise ValueError("Skill identity is missing. Supply --skill-id or a Skill path with an explicit id/skill_id in SKILL.md frontmatter.")
