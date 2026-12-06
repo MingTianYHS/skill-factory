@@ -77,7 +77,7 @@ def load_candidate(proposal_id):
         expected_content = worktree
     else:
         relative_path = PurePosixPath(relative) if isinstance(relative, str) else PurePosixPath("/")
-        if relative_path.is_absolute() or not relative_path.parts or any(part in {"..", ".", ".git"} for part in relative_path.parts):
+        if relative_path.is_absolute() or "\\" in relative or ":" in relative or not relative_path.parts or any(part in {"..", ".", ".git"} for part in relative_path.parts):
             raise ValueError("Candidate target path is not a safe repository-relative path")
         expected_content = worktree.joinpath(*relative_path.parts)
         if not is_within(expected_content, worktree):
