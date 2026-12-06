@@ -38,3 +38,16 @@ jobs:
         run: python scripts/validate_structure.py --skill .
       - name: Validate local references
         run: python scripts/validate_references.py --skill .
+
+      - name: Validate Skill Creator metadata
+        run: python scripts/validate_skill.py --skill packages/skill-creator
+      - name: Validate Skill Creator structure
+        run: python scripts/validate_structure.py --skill packages/skill-creator
+      - name: Validate Skill Creator references
+        run: python scripts/validate_references.py --skill packages/skill-creator
+      - name: Validate Skill Improver metadata
+        run: python scripts/validate_skill.py --skill packages/skill-improver
+      - name: Validate Skill Improver structure
+        run: python scripts/validate_structure.py --skill packages/skill-improver
+      - name: Validate Skill Improver references
+        run: python scripts/validate_references.py --skill packages/skill-improver
