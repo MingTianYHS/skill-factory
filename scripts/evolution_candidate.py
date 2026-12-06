@@ -9,9 +9,9 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from common import has_symlink_component, is_within, iter_skill_files, parse_frontmatter, safe_component, sensitive_skill_files, sha256_tree, utc_now, write_json
+from common import append_jsonl, has_symlink_component, is_within, iter_skill_files, parse_frontmatter, safe_component, sensitive_skill_files, sha256_tree, utc_now, write_json
 from git_ops import (
-    GitError, create_worktree, discover_repo, get_status, require_clean,
+    GitError, create_branch, create_worktree, discover_repo, get_status, require_clean,
     resolve_managed_path, run_git,
 )
 
@@ -59,39 +59,103 @@ def update_proposal(proposal, path, status, actor, note):
     write_json(path, proposal)
 
 
+
+
+def register_source_event(record, event, actor):
+    """Keep a small, append-only source registry beside Evolution's lifecycle records."""
+    registry_dir = WORKSPACE / "registry"
+    registry_path = registry_dir / "skill-sources.json"
+    if has_symlink_component(registry_dir) or has_symlink_component(registry_path):
+        raise ValueError("Evolution source registry path is unsafe")
+    registry_dir.mkdir(parents=True, exist_ok=True)
+    if registry_path.exists():
+        registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    else:
+        registry = {"schema_version": "1.0", "sources": []}
+    if not isinstance(registry.get("sources"), list):
+        raise ValueError("Evolution source registry has an invalid structure")
+    repo = str(Path(record["repository_root"]).resolve())
+    relative = record["target_relative_path"]
+    source_key = hashlib.sha256((repo + "\0" + relative).encode("utf-8")).hexdigest()
+    item = next((x for x in registry["sources"] if x.get("source_key") == source_key), None)
+    if item is None:
+        item = {
+            "source_key": source_key, "skill_id": record["skill_id"],
+            "repository_root": repo, "target_relative_path": relative,
+            "source_scope": record["source_scope"], "registered_at": utc_now(),
+        }
+        registry["sources"].append(item)
+    elif item.get("skill_id") != record["skill_id"] or item.get("source_scope") != record["source_scope"]:
+        raise ValueError("The registered repository path is already associated with a different Skill identity")
+    item.update({
+        "last_seen_at": utc_now(), "last_baseline_commit": record["base_commit"],
+        "last_baseline_tree_hash": record["base_tree_hash"],
+        "editing_mode": record.get("editing_mode", "worktree"),
+        "candidate_id": record["candidate_id"], "candidate_branch": record["candidate_branch"],
+        "candidate_status": record.get("status", "prepared"),
+    })
+    write_json(registry_path, registry)
+    append_jsonl(registry_dir / "events.jsonl", {
+        "event_id": "EVT-" + hashlib.sha256((record["candidate_id"] + event + utc_now()).encode("utf-8")).hexdigest()[:12],
+        "event": event, "candidate_id": record["candidate_id"], "skill_id": record["skill_id"],
+        "source_key": source_key, "repository_root": repo, "target_relative_path": relative,
+        "editing_mode": record.get("editing_mode", "worktree"), "branch": record.get("candidate_branch"),
+        "commit": record.get("candidate_commit") or record.get("base_commit"),
+        "content_hash": record.get("candidate_hash"), "actor": actor, "created_at": utc_now(),
+    })
+
 def load_candidate(proposal_id):
     folder = candidate_dir(proposal_id)
     path = folder / "candidate.json"
     if has_symlink_component(folder) or has_symlink_component(path) or not path.is_file() or path.is_symlink():
         raise ValueError("Flywheel candidate not found or unsafe")
     record = json.loads(path.read_text(encoding="utf-8"))
-    worktree = Path(record["candidate_worktree"])
-    temp_root = Path(tempfile.gettempdir()) / "skill-evolution-worktrees"
-    if has_symlink_component(worktree) or not is_within(worktree, temp_root) or not worktree.is_dir():
-        raise ValueError("Candidate Worktree is outside the managed temporary root or is unsafe")
     repository = Path(record["repository_root"]).resolve(strict=True)
-    if discover_repo(worktree).common_git_dir != discover_repo(repository).common_git_dir:
-        raise ValueError("Candidate Worktree no longer belongs to the recorded source repository")
+    if discover_repo(repository).root != repository:
+        raise ValueError("Recorded repository root is no longer a Git repository root")
     relative = record.get("target_relative_path")
     if relative == ".":
-        expected_content = worktree
+        expected_content = repository
     else:
         relative_path = PurePosixPath(relative) if isinstance(relative, str) else PurePosixPath("/")
         if relative_path.is_absolute() or "\\" in relative or ":" in relative or not relative_path.parts or any(part in {"..", ".", ".git"} for part in relative_path.parts):
             raise ValueError("Candidate target path is not a safe repository-relative path")
-        expected_content = worktree.joinpath(*relative_path.parts)
-        if not is_within(expected_content, worktree):
-            raise ValueError("Candidate target path escapes its Worktree")
+        expected_content = repository.joinpath(*relative_path.parts)
+        if not is_within(expected_content, repository):
+            raise ValueError("Candidate target path escapes its repository")
     if Path(record["candidate_content"]).resolve() != expected_content.resolve():
-        raise ValueError("Candidate content path does not match its recorded Worktree scope")
+        raise ValueError("Candidate content path does not match its recorded Skill scope")
     if has_symlink_component(expected_content) or not expected_content.is_dir():
         raise ValueError("Candidate content path is missing or unsafe")
+    mode = record.get("editing_mode", "worktree")
+    if mode == "worktree":
+        worktree = Path(record["candidate_worktree"])
+        temp_root = Path(tempfile.gettempdir()) / "skill-evolution-worktrees"
+        if has_symlink_component(worktree) or not is_within(worktree, temp_root) or not worktree.is_dir():
+            raise ValueError("Candidate Worktree is outside the managed temporary root or is unsafe")
+        if discover_repo(worktree).common_git_dir != discover_repo(repository).common_git_dir:
+            raise ValueError("Candidate Worktree no longer belongs to the recorded source repository")
+        expected_worktree_content = worktree if relative == "." else worktree.joinpath(*PurePosixPath(relative).parts)
+        if Path(record["candidate_content"]).resolve() != expected_worktree_content.resolve():
+            raise ValueError("Candidate content path does not match its recorded Worktree scope")
+    elif mode == "in_place":
+        if record.get("candidate_worktree") is not None:
+            raise ValueError("In-place candidate must not masquerade as a separate Worktree")
+        status = get_status(repository)
+        if status.branch != record.get("candidate_branch"):
+            raise ValueError("Switch to the recorded in-place candidate branch before inspecting or editing it")
+    else:
+        raise ValueError("Candidate has an unsupported editing mode")
     return folder, record, path
 
-
-def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, accepted_by):
+def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, accepted_by,
+                      editing_mode="worktree", acknowledge_live_checkout=False):
     if source_scope not in {"user", "project"}:
         raise ValueError("source_scope must be user or project")
+    if editing_mode not in {"worktree", "in_place"}:
+        raise ValueError("editing_mode must be worktree or in_place")
+    if editing_mode == "in_place" and not acknowledge_live_checkout:
+        raise ValueError("in_place mode requires explicit --acknowledge-live-checkout because it changes the checked-out Skill directory")
     proposal, proposal_path = load_proposal(proposal_id)
     if proposal.get("status") != "draft":
         raise ValueError("Only a draft proposal can be explicitly accepted for candidate creation")
@@ -130,22 +194,31 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
         raise ValueError("Skill identity in SKILL.md does not match the proposal identity")
     validate_candidate_tree(source)
     source_hash = sha256_tree(source)
-    proposal["source_tree_hash"] = source_hash
     folder = candidate_dir(proposal_id)
     if has_symlink_component(folder) or folder.exists():
         raise ValueError("Candidate record already exists for this proposal")
-    repo_key = hashlib.sha256(str(repo).casefold().encode("utf-8")).hexdigest()[:16]
-    worktree = Path(tempfile.gettempdir()) / "skill-evolution-worktrees" / repo_key / proposal_id
     branch = f"sf/evolution/{proposal['skill_id']}/{proposal_id}"
-    create_worktree(repo, worktree, branch, status.head)
-    content = worktree if relative == "." else worktree.joinpath(*PurePosixPath(relative).parts)
+    if editing_mode == "worktree":
+        repo_key = hashlib.sha256(str(repo).casefold().encode("utf-8")).hexdigest()[:16]
+        worktree = Path(tempfile.gettempdir()) / "skill-evolution-worktrees" / repo_key / proposal_id
+        create_worktree(repo, worktree, branch, status.head)
+        content = worktree if relative == "." else worktree.joinpath(*PurePosixPath(relative).parts)
+        worktree_value = str(worktree)
+    else:
+        # The existing checkout is switched to a new branch at the exact baseline.
+        # The contents remain unchanged until the operator edits this branch.
+        create_branch(repo, branch, status.head)
+        worktree = None
+        content = source
+        worktree_value = None
     record = {
-        "schema_version": "1.0", "candidate_id": proposal_id,
+        "schema_version": "1.1", "candidate_id": proposal_id,
         "proposal_id": proposal_id, "skill_id": proposal["skill_id"],
         "repository_root": str(repo), "source_scope": source_scope,
         "target_relative_path": relative, "base_branch": status.branch,
         "base_commit": status.head, "base_tree_hash": source_hash,
-        "candidate_branch": branch, "candidate_worktree": str(worktree),
+        "candidate_branch": branch, "editing_mode": editing_mode,
+        "candidate_worktree": worktree_value,
         "candidate_content": str(content), "candidate_hash": sha256_tree(content),
         "status": "prepared", "created_at": utc_now(),
     }
@@ -155,13 +228,14 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
         proposal["candidate_id"] = proposal_id
         proposal["candidate_branch"] = branch
         proposal["candidate_base_commit"] = status.head
-        update_proposal(proposal, proposal_path, "candidate_created", accepted_by, "Isolated Git Worktree candidate prepared")
+        proposal["candidate_editing_mode"] = editing_mode
+        update_proposal(proposal, proposal_path, "candidate_created", accepted_by,
+                        f"{editing_mode} candidate prepared from the verified baseline")
+        register_source_event(record, "candidate_prepared", accepted_by)
     except Exception:
-        # Do not silently delete a registered Worktree; preserve it for explicit recovery.
+        # Do not silently delete a branch or Worktree after partial registration; preserve it for explicit recovery.
         raise
     return record
-
-
 def validate_candidate_tree(content):
     forbidden_runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv"}
     for item in iter_skill_files(content):
@@ -172,22 +246,23 @@ def validate_candidate_tree(content):
         raise ValueError("Credential-like paths are prohibited in a Skill candidate: " + ", ".join(sensitive))
 
 
+
 def inspect_candidate(proposal_id):
     folder, record, path = load_candidate(proposal_id)
     content = Path(record["candidate_content"])
     validate_candidate_tree(content)
     actual = sha256_tree(content)
-    repo = Path(record["candidate_worktree"])
+    repo = Path(record["repository_root"]) if record.get("editing_mode") == "in_place" else Path(record["candidate_worktree"])
     status = get_status(repo)
+    base = record["base_commit"]
     return {
-        "candidate_id": proposal_id, "candidate_hash": actual,
-        "hash_matches_record": actual == record.get("candidate_hash"),
+        "candidate_id": proposal_id, "editing_mode": record.get("editing_mode", "worktree"),
+        "candidate_hash": actual, "hash_matches_record": actual == record.get("candidate_hash"),
         "branch": status.branch, "head": status.head, "dirty": status.dirty,
-        "diff_stat": run_git(repo, ["diff", "--stat"]).stdout.strip(),
+        "diff_stat": run_git(repo, ["diff", base, "--stat"]).stdout.strip(),
         "untracked": run_git(repo, ["ls-files", "--others", "--exclude-standard"]).stdout.splitlines(),
+        "candidate_content": str(content),
     }
-
-
 def evaluate_candidate(proposal_id, acceptance_evidence, regression_evidence):
     folder, record, path = load_candidate(proposal_id)
     content = Path(record["candidate_content"])
@@ -240,6 +315,7 @@ def evaluate_candidate(proposal_id, acceptance_evidence, regression_evidence):
     return evaluation
 
 
+
 def approve_candidate(proposal_id, approved_by, allowed_roots):
     folder, record, path = load_candidate(proposal_id)
     proposal, proposal_path = load_proposal(proposal_id)
@@ -252,27 +328,61 @@ def approve_candidate(proposal_id, approved_by, allowed_roots):
     digest = sha256_tree(content)
     if evaluation.get("status") != "passed" or evaluation.get("candidate_hash") != digest:
         raise ValueError("Evaluation does not pass for the exact current candidate hash")
-    from git_release import approve_candidate as git_approve
-    destination = Path(record["repository_root"]) if record["target_relative_path"] == "." else Path(record["repository_root"]) / Path(record["target_relative_path"])
-    manifest = {
-        "asset_id": record["skill_id"], "source_scope": record["source_scope"],
-        "base_hash": record["base_tree_hash"],
-    }
-    approval = git_approve(
-        repository=Path(record["repository_root"]), destination=destination,
-        allowed_roots=[Path(x) for x in allowed_roots], candidate_hash=digest,
-        candidate_id=proposal_id, skill_id=record["skill_id"],
-        approved_by=approved_by, evaluation=evaluation, manifest=manifest,
-        expected_current_hash=record["base_tree_hash"],
-    )
+    repository = Path(record["repository_root"])
+    destination = repository if record["target_relative_path"] == "." else repository.joinpath(*PurePosixPath(record["target_relative_path"]).parts)
+    if record.get("editing_mode") == "in_place":
+        status = get_status(repository)
+        if status.branch != record["candidate_branch"]:
+            raise ValueError("In-place approval must run on the recorded candidate branch")
+        require_clean(repository)
+        if status.head == record["base_commit"]:
+            raise ValueError("Commit the evaluated Skill changes on the candidate branch before approval")
+        run_git(repository, ["merge-base", "--is-ancestor", record["base_commit"], status.head])
+        changed = run_git(repository, ["diff", "--name-only", f"{record['base_commit']}..{status.head}"]).stdout.splitlines()
+        prefix = record["target_relative_path"].rstrip("/") + "/"
+        outside = [name for name in changed if record["target_relative_path"] != "." and name != record["target_relative_path"] and not name.startswith(prefix)]
+        if not changed or outside:
+            raise ValueError("Candidate branch must contain changes only within the authorized Skill path")
+        if not approved_by.strip():
+            raise ValueError("approved_by is required")
+        allowed = [Path(x).expanduser().resolve() for x in allowed_roots]
+        if not allowed or not any(is_within(destination, root) for root in allowed):
+            raise ValueError("Destination is outside all explicitly allowed roots")
+        approval = {
+            "schema_version": "1.1", "approval_mode": "in_place",
+            "approval_id": "APR-" + hashlib.sha256((proposal_id + digest + status.head).encode("utf-8")).hexdigest()[:12],
+            "skill_id": record["skill_id"], "candidate_id": proposal_id,
+            "candidate_hash": digest, "repository_root": str(repository),
+            "destination": str(destination), "target_relative_path": record["target_relative_path"],
+            "allowed_roots": [str(x) for x in allowed], "source_scope": record["source_scope"],
+            "base_commit": record["base_commit"], "base_branch": record["base_branch"],
+            "candidate_commit": status.head, "candidate_branch": status.branch,
+            "approved_by": approved_by, "approved_at": utc_now(), "status": "approved",
+        }
+    else:
+        from git_release import approve_candidate as git_approve
+        manifest = {
+            "asset_id": record["skill_id"], "source_scope": record["source_scope"],
+            "base_hash": record["base_tree_hash"],
+        }
+        approval = git_approve(
+            repository=repository, destination=destination,
+            allowed_roots=[Path(x) for x in allowed_roots], candidate_hash=digest,
+            candidate_id=proposal_id, skill_id=record["skill_id"],
+            approved_by=approved_by, evaluation=evaluation, manifest=manifest,
+            expected_current_hash=record["base_tree_hash"],
+        )
     write_json(folder / "approval.json", approval)
     record["status"] = "approved"
     record["candidate_hash"] = digest
+    if record.get("editing_mode") == "in_place":
+        record["candidate_commit"] = approval["candidate_commit"]
     record["approved_at"] = utc_now()
     write_json(path, record)
-    update_proposal(proposal, proposal_path, "approved", approved_by, "Approval bound to exact candidate hash and destination")
+    update_proposal(proposal, proposal_path, "approved", approved_by,
+                    "Approval bound to exact candidate hash, commit, and destination")
+    register_source_event(record, "candidate_approved", approved_by)
     return approval
-
 
 def release_candidate(proposal_id):
     folder, record, path = load_candidate(proposal_id)
@@ -281,6 +391,51 @@ def release_candidate(proposal_id):
     if proposal.get("status") != "approved" or not approval_path.is_file():
         raise ValueError("Explicit hash-bound approval is required before release")
     approval = json.loads(approval_path.read_text(encoding="utf-8"))
+    if record.get("editing_mode") == "in_place":
+        repository = Path(record["repository_root"])
+        status = get_status(repository)
+        if status.branch != approval.get("candidate_branch") or status.head != approval.get("candidate_commit"):
+            raise ValueError("In-place candidate branch or commit changed after approval")
+        require_clean(repository)
+        content = Path(record["candidate_content"])
+        if sha256_tree(content) != approval.get("candidate_hash"):
+            raise ValueError("In-place Skill content changed after approval")
+        base_ref = run_git(repository, ["rev-parse", f"refs/heads/{approval['base_branch']}"]).stdout.strip()
+        if base_ref != approval["base_commit"]:
+            raise ValueError("Release branch moved after approval; re-evaluate and approve again")
+        run_git(repository, ["switch", approval["base_branch"]])
+        if get_status(repository).head != approval["base_commit"]:
+            raise ValueError("Release branch HEAD differs from the approved baseline")
+        run_git(repository, ["merge", "--ff-only", approval["candidate_branch"]])
+        released_head = get_status(repository).head
+        if released_head != approval["candidate_commit"]:
+            raise ValueError("Fast-forward did not produce the approved candidate commit")
+        destination = repository if record["target_relative_path"] == "." else repository.joinpath(*PurePosixPath(record["target_relative_path"]).parts)
+        if sha256_tree(destination) != approval["candidate_hash"]:
+            raise ValueError("Published Skill tree hash differs from the approved candidate hash")
+        release_id = "REL-" + hashlib.sha256((proposal_id + released_head).encode("utf-8")).hexdigest()[:12]
+        result = {
+            "schema_version": "1.1", "release_id": release_id,
+            "skill_id": record["skill_id"], "candidate_id": proposal_id,
+            "repository_root": str(repository), "target_relative_path": record["target_relative_path"],
+            "source_scope": record["source_scope"], "editing_mode": "in_place",
+            "base_branch": approval["base_branch"], "base_commit": approval["base_commit"],
+            "release_commit": released_head, "candidate_hash": approval["candidate_hash"],
+            "status": "released", "approved_by": approval["approved_by"],
+            "released_at": utc_now(),
+        }
+        write_json(WORKSPACE / "releases" / (release_id + ".json"), result)
+        approval["status"] = "consumed"
+        approval["consumed_at"] = utc_now()
+        write_json(approval_path, approval)
+        record["status"] = "released"
+        record["release_id"] = release_id
+        record["released_at"] = utc_now()
+        write_json(path, record)
+        update_proposal(proposal, proposal_path, "released", approval.get("approved_by", "operator"),
+                        "Fast-forwarded approved in-place candidate branch")
+        register_source_event(record, "candidate_released", approval.get("approved_by", "operator"))
+        return result
     from git_release import publish_candidate
     result = publish_candidate(
         repository=Path(record["repository_root"]),
@@ -294,9 +449,8 @@ def release_candidate(proposal_id):
     record["released_at"] = utc_now()
     write_json(path, record)
     update_proposal(proposal, proposal_path, "released", approval.get("approved_by", "operator"), "Published approved exact candidate")
+    register_source_event(record, "candidate_released", approval.get("approved_by", "operator"))
     return result
-
-
 def rollback_release(release_id):
     safe_component(release_id, "release id")
     release_path = WORKSPACE / "releases" / (release_id + ".json")
@@ -320,6 +474,8 @@ def main(argv=None):
     prep.add_argument("--skill-path", required=True); prep.add_argument("--source-scope", choices=["user", "project"], required=True)
     prep.add_argument("--accept-proposal", action="store_true", required=True)
     prep.add_argument("--accepted-by", required=True)
+    prep.add_argument("--editing-mode", choices=["worktree", "in_place"], default="worktree")
+    prep.add_argument("--acknowledge-live-checkout", action="store_true")
     ins = sub.add_parser("inspect"); ins.add_argument("--proposal-id", required=True)
     ev = sub.add_parser("evaluate"); ev.add_argument("--proposal-id", required=True)
     ev.add_argument("--acceptance-evidence", action="append", required=True)
