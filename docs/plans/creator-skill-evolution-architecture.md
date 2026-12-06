@@ -1,6 +1,6 @@
 # Skill Creator / Skill Evolution architecture plan
 
-**Status:** Accepted architecture direction; package specifications and a self-contained manual-operation package prototype implemented.  
+**Status:** Accepted architecture direction; Creator and Evolution standalone packages, combined Suite distribution, and copy-only workspace migration are implemented on the development branch. Live DSH acceptance remains outstanding.  
 **Target:** Post-v2.1.0 architecture evolution on `feature/git-native-v2.1.0`.  
 **Compatibility baseline:** Existing v2.1.0 Git-Native release and repository-governance behavior remains authoritative.
 
