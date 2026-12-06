@@ -41,6 +41,7 @@ Legend: **Creator**, **Feedback Flywheel**, **Reusable low-level tooling**, **Fa
 | `scripts/candidate.py` | Reusable mechanism | Candidate mechanics; each caller owns its candidate purpose and business record. |
 | `scripts/evaluate_candidate.py`, `scripts/run_evaluations.py` | Reusable mechanism | Execution framework; caller defines test intent and acceptance. |
 | `scripts/validate_skill.py`, `scripts/validate_structure.py`, `scripts/validate_references.py` | Reusable low-level tooling | Deterministic validators. |
+| `scripts/flywheel_intake.py`, `scripts/flywheel_triage.py`, `scripts/flywheel_diagnose.py`, `scripts/flywheel_proposal.py`, `scripts/flywheel_candidate.py` | Feedback Flywheel | Canonical user-initiated intake, deterministic evidence gate, human-reviewed diagnosis, gated proposal, and Worktree lifecycle prototype. Runtime telemetry is not included. |
 | `scripts/record_feedback.py`, `scripts/analyze_feedback.py` | Feedback Flywheel business capability with reusable mechanics | Feedback records and analysis serve the continuing user-Skill loop. Factory subject handling remains isolated. |
 | `scripts/proposal_manager.py` | Feedback Flywheel | User-Skill diagnosis and improvement proposals; do not share proposal state with Creator by default. |
 | `scripts/check_external_changes.py`, `scripts/version_manager.py`, `scripts/compare_versions.py` | Feedback Flywheel with reusable mechanisms | Existing-source integrity and immutable baseline/version operations. |
@@ -73,7 +74,7 @@ Legend: **Creator**, **Feedback Flywheel**, **Reusable low-level tooling**, **Fa
 | Human review | When performed | Reviewer inspection | Qualitative; not a runtime execution trace |
 | Passive DSH runtime telemetry | Not verified | No current automatic source established | Do not claim or depend on it |
 
-`schemas/flywheel-observation.schema.json` defines the normalized privacy-minimized observation record. Existing `scripts/record_feedback.py` remains a legacy feedback recorder with its own required version/run identifiers and `workspace/feedback/feedback.jsonl` destination; it is not proof of a live runtime collector and is not yet the canonical standalone Flywheel intake implementation.
+`schemas/flywheel-observation.schema.json`, `schemas/flywheel-triage.schema.json`, `schemas/flywheel-diagnosis.schema.json`, `schemas/flywheel-proposal.schema.json`, and `schemas/flywheel-candidate.schema.json` define the Flywheel record contracts. The new `scripts/flywheel_intake.py` is the canonical manual intake prototype; `flywheel_triage.py`, `flywheel_diagnose.py`, `flywheel_proposal.py`, and `flywheel_candidate.py` implement the staged Flywheel path. Existing `scripts/record_feedback.py` remains a legacy feedback recorder with its own required version/run identifiers and `workspace/feedback/feedback.jsonl` destination; it is not proof of a live runtime collector and is not yet the canonical standalone Flywheel intake implementation.
 
 ## 6. Design risks before extraction
 
