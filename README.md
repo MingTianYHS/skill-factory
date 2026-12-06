@@ -84,7 +84,33 @@ Import copies files into the Factory workspace; it does not edit the source. If 
 python scripts/version_manager.py snapshot --skill-id <skill-id> --version-id v2 --allowed-root "<approved-skills-root>"
 ```
 
-## Managed Skill feedback flywheel
+## Standalone Skill Feedback Flywheel (new staged workflow)
+
+The new Flywheel uses its own Observation, Triage, Diagnosis, Proposal, Candidate, Evaluation, Approval, Release, and Outcome records under `workspace/flywheel/`. It does not reuse the legacy Factory `workspace/feedback/` stream and does not assume passive DSH telemetry.
+
+Start with the [complete end-to-end operator guide](docs/FEEDBACK_FLYWHEEL_USER_GUIDE.md). The basic sequence is:
+
+```bash
+# 1. User-initiated feedback intake
+python scripts/flywheel_intake.py --report "The final check is sometimes omitted" --skill-id example-skill --expected "Run the final check" --actual "The final check did not run" --evidence-ref "repro:case-17"
+
+# 2. Evidence gate
+python scripts/flywheel_triage.py --skill-id example-skill
+
+# 3. Human-reviewed diagnosis (only after ready_for_diagnosis)
+python scripts/flywheel_diagnose.py --skill-id example-skill --observation-id OBS-<id> --cause skill_design --confidence high --fact "The workflow omits the final check" --reviewed-evidence "repro:case-17" --recommended-action "Add an explicit final check" --reviewer "reviewer-id" --baseline-hash <verified-git-commit>
+
+# 4. Bounded draft proposal
+python scripts/flywheel_proposal.py --skill-id example-skill --diagnosis-id DIA-<id> --title "Clarify final check" --problem "Final check is omitted" --scope "Final verification workflow only" --recommendation "Add explicit final verification" --acceptance "Final check appears in applicable outputs" --regression "Existing task behavior is preserved" --risk "One extra step may be added" --rollback "Discard candidate and restore baseline" --author "reviewer-id"
+
+# 5. Explicit acceptance, isolated candidate, evaluation, approval, release, rollback
+# See docs/FEEDBACK_FLYWHEEL_USER_GUIDE.md for full commands and required repository paths.
+```
+
+Triage only permits read-only diagnosis. Proposal creation does not accept itself. Candidate preparation requires explicit proposal acceptance and an exact clean Git baseline. Approval and release are separate, hash-bound actions. Release promotes a local Git commit; remote push remains a separate reviewed operation. Static validation and human-supplied test notes do not prove live DSH behavior.
+
+## Legacy managed feedback workflow (compatibility)
+
 
 1. Record minimal feedback against the exact Skill version and run:
 
