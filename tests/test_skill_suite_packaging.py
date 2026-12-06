@@ -1,47 +1,28 @@
-import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
 import install_skill_suite as installer
-import package_skill_evolution as evolution_builder
 import package_skill_suite as suite_builder
 
 
 class SkillSuitePackagingTests(unittest.TestCase):
     def make_fixture(self, root):
-        creator = root / "packages" / "skill-creator"
-        evolution = root / "packages" / "skill-evolution"
-        (creator / "references").mkdir(parents=True)
-        (creator / "SKILL.md").write_text("---\nname: skill-creator\ndescription: Creator.\n---\n", encoding="utf-8")
-        (creator / "references" / "create.md").write_text("# Create\n", encoding="utf-8")
-        (evolution / "references").mkdir(parents=True)
-        (evolution / "SKILL.md").write_text("---\nname: skill-evolution\ndescription: Evolution.\n---\n", encoding="utf-8")
-        (evolution / "references" / "observe.md").write_text("# Observe\n", encoding="utf-8")
-        schemas = root / "schemas"
-        schemas.mkdir()
-        (schemas / "skill-handoff.schema.json").write_text("{}", encoding="utf-8")
-        for name in evolution_builder.SCHEMA_FILES:
-            (schemas / name).write_text("{}", encoding="utf-8")
+        repo = Path(__file__).resolve().parents[1]
+        skills = root / "skills"
+        skills.mkdir(parents=True)
+        shutil.copytree(repo / "skills" / "skill-creator", skills / "skill-creator")
+        shutil.copytree(repo / "skills" / "skill-evolution", skills / "skill-evolution")
+        for skill_id in ("skill-creator", "skill-evolution"):
+            skill = skills / skill_id
+            (skill / "workspace" / "private").mkdir(parents=True)
+            (skill / "workspace" / "private" / "feedback.jsonl").write_text("sensitive\n", encoding="utf-8")
+            (skill / "scripts" / "__pycache__").mkdir()
+            (skill / "scripts" / "__pycache__" / "stale.pyc").write_bytes(b"bytecode")
         scripts = root / "scripts"
         scripts.mkdir()
-        for name in evolution_builder.SCRIPT_FILES:
-            (scripts / name).write_text("# bundled dependency\n", encoding="utf-8")
-        (scripts / "common.py").write_text("def has_symlink_component(path):\n    return False\n", encoding="utf-8")
-        (scripts / "install_skill_evolution.py").write_text(
-            "import json\ndef verify_package(root):\n"
-            "    root = __import__('pathlib').Path(root)\n"
-            "    return root, json.loads((root / 'PACKAGE-MANIFEST.json').read_text())\n",
-            encoding="utf-8")
-        (scripts / "install_skill_creator.py").write_text(
-            "import json\ndef verify_package(root):\n"
-            "    root = __import__('pathlib').Path(root)\n"
-            "    return root, json.loads((root / 'PACKAGE-MANIFEST.json').read_text())\n",
-            encoding="utf-8")
-        (scripts / "install_skill_suite.py").write_text("# suite installer\n", encoding="utf-8")
-        docs = root / "docs"
-        docs.mkdir()
-        (docs / "EVOLUTION_USER_GUIDE.md").write_text("# Guide\n", encoding="utf-8")
+        shutil.copy2(repo / "scripts" / "install_skill_suite.py", scripts / "install_skill_suite.py")
 
     def test_build_and_install_both_skills_as_one_transaction(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -52,11 +33,19 @@ class SkillSuitePackagingTests(unittest.TestCase):
             archive = root / "dist" / "skill-suite.zip"
             suite_builder.build_suite(root, output, archive)
             self.assertTrue(archive.is_file())
+            for skill_id in ("skill-creator", "skill-evolution"):
+                built_skill = output / "skills" / skill_id
+                self.assertFalse((built_skill / "workspace").exists())
+                self.assertFalse((built_skill / "scripts" / "__pycache__").exists())
             skills_root = Path(tmp) / "user" / ".agents" / "skills"
             result = installer.install_suite(output, skills_root)
             self.assertEqual([Path(p).name for p in result["installed"]], ["skill-creator", "skill-evolution"])
             self.assertTrue((skills_root / "skill-creator" / "SKILL.md").is_file())
             self.assertTrue((skills_root / "skill-evolution" / "SKILL.md").is_file())
+            for skill_id in ("skill-creator", "skill-evolution"):
+                installed_skill = skills_root / skill_id
+                self.assertFalse((installed_skill / "workspace").exists())
+                self.assertFalse((installed_skill / "scripts" / "__pycache__").exists())
 
     def test_preflight_prevents_partial_install_when_one_destination_exists(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -54,3 +54,40 @@
 - Existing v2.1.0 Git-Native safety invariants remain unchanged.
 
 See `docs/plans/creator-feedback-evolution-architecture.md` for the responsibility model, handoff contract, migration plan, and acceptance gates.
+
+
+## ADR-007 — Git-native Skill Evolution with guarded direct edits
+
+**Status:** Accepted and implemented in the local candidate CLI. Worktree is the default; opt-in in-place branch mode requires explicit live-checkout acknowledgment, clean baseline checks, a single Skill-scoped commit, commit/hash-bound approval, fast-forward release, and guarded revert.
+
+**Decision:** For a Skill stored in a Git repository, Evolution edits the Skill's actual tracked files on a Git branch. The default is a Git Worktree created from the verified baseline; an explicitly authorized in-place branch workflow may be used when the worktree is clean and no active Agent is expected to read the changing files. A Worktree is another working directory of the same Git repository, not a second repository or a long-lived duplicate Skill.
+
+**Reason:** Evolution's product responsibility is to improve the Skill itself. Git already supplies the authoritative history, branches, diffs, commits, and rollback foundation. A separate copied candidate package adds synchronization and deployment complexity without being necessary for version control.
+
+**Guardrails:**
+- Verify repository, Skill path, owner authorization, branch, clean/dirty state, and exact baseline before editing.
+- Never discard uncommitted user changes, force-reset, overwrite unrelated files, or push without explicit authorization.
+- Record Skill identity/path, baseline commit, working branch/worktree, changed paths, before/after hashes, diff, tests, approval, release commit, and rollback reference.
+- Keep review and approval separate from editing. Approval binds the exact diff/content hash and destination; any subsequent change invalidates it.
+- If the target is not a Git repository, explain the limitation and request authorization before initializing Git or offer a documented non-Git fallback.
+- If a live Agent may concurrently read the Skill, prefer a Worktree and switch/update the live checkout only through an approved release step.
+
+## ADR-008 — One shared architecture vocabulary for Creator and Evolution
+
+**Status:** Accepted; shared standard and Creator integration added in this branch.
+
+**Decision:** Creator and Evolution use one architecture standard and one set of layer names: metadata/triggers, `SKILL.md` instructions, references, scripts/tools, schemas/records, tests/evals, and runtime/environment assumptions. The canonical standard lives at `standards/skill-architecture.md`; each standalone Skill bundles the standard it needs inside its own directory.
+
+**Reason:** A Skill should not be designed one way at creation and diagnosed using a different mental model during maintenance. Standalone installation must not depend on repository-root files.
+
+**Consequences:** Creator makes the architecture decision before drafting. Evolution inspects all relevant layers before deciding whether a change belongs in one layer or several. Shared terminology does not require shared business records, a shared Workspace, or combined installation.
+
+## ADR-009 — Evidence-driven layered validation
+
+**Status:** Accepted.
+
+**Decision:** Report four evidence levels independently: L1 static structure/metadata/references/schemas; L2 deterministic script and integration tests; L3 Agent trigger and behavior evaluations; L4 live-host installation, discovery, activation, permissions, and end-to-end tests.
+
+**Reason:** Passing a lower-level test cannot establish behavior at a higher level. In particular, static checks and unit tests do not prove DSH Agent activation or live workflow success.
+
+**Consequences:** Each Skill must state which levels were run, what they prove, what failed, and what remains unverified. A release claim must not imply evidence that was not collected.

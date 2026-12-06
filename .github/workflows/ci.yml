@@ -4,7 +4,6 @@ on:
   push:
     branches: ["main", "feature/**"]
   pull_request:
-    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +27,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Compile Python sources
         run: python -m compileall -q scripts tests
+      - name: Parse bundled Skill scripts without creating bytecode
+        run: python -c "import ast; from pathlib import Path; roots=[Path('skills/skill-creator/scripts'), Path('skills/skill-evolution/scripts')]; [ast.parse(p.read_text(encoding='utf-8'), filename=str(p)) for root in roots for p in root.rglob('*.py')]"
       - name: Run unit tests
         env:
           PYTHONPATH: scripts
@@ -40,17 +41,17 @@ jobs:
         run: python scripts/validate_references.py --skill .
 
       - name: Validate Skill Creator metadata
-        run: python scripts/validate_skill.py --skill packages/skill-creator
+        run: python scripts/validate_skill.py --skill skills/skill-creator
       - name: Validate Skill Creator structure
-        run: python scripts/validate_structure.py --skill packages/skill-creator --distributable
+        run: python scripts/validate_structure.py --skill skills/skill-creator --distributable
       - name: Validate Skill Creator references
-        run: python scripts/validate_references.py --skill packages/skill-creator
+        run: python scripts/validate_references.py --skill skills/skill-creator
       - name: Validate Skill Evolution metadata
-        run: python scripts/validate_skill.py --skill packages/skill-evolution
+        run: python scripts/validate_skill.py --skill skills/skill-evolution
       - name: Validate Skill Evolution structure
-        run: python scripts/validate_structure.py --skill packages/skill-evolution --distributable
+        run: python scripts/validate_structure.py --skill skills/skill-evolution --distributable
       - name: Validate Skill Evolution references
-        run: python scripts/validate_references.py --skill packages/skill-evolution
+        run: python scripts/validate_references.py --skill skills/skill-evolution
       - name: Parse Skill Handoff schema
         run: python -c "import json; from pathlib import Path; json.loads(Path('schemas/skill-handoff.schema.json').read_text(encoding='utf-8'))"
       - name: Parse Evolution observation schema

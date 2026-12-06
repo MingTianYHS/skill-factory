@@ -1,24 +1,34 @@
 #!/usr/bin/env python3
-"""Lightweight Skill structure checks; distributable profile enforces Factory conventions."""
+"""Validate required Skill entry metadata without imposing a fixed support-directory layout."""
 import argparse
+import os
 import re
 from pathlib import Path
+
+
+PROTECTED_DIRS = {
+    "workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__",
+    ".pytest_cache", ".venv", "venv", "secrets", "credentials", ".ssh",
+}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--skill", required=True)
     ap.add_argument("--distributable", action="store_true",
-                    help="Require the repository's distributable Skill layout (references/, no workflows/)")
+                    help="Apply distributable metadata and symlink checks; supporting directories remain optional")
     args = ap.parse_args()
-    root = Path(args.skill).resolve()
+    raw_root = Path(args.skill).expanduser()
+    if raw_root.is_symlink() or not raw_root.is_dir():
+        ap.error("skill path must be a real directory")
+    root = raw_root.resolve()
     main_file = root / "SKILL.md"
     errors, warnings = [], []
-    if not main_file.is_file():
+    if not main_file.is_file() or main_file.is_symlink():
         errors.append("Missing top-level SKILL.md")
     else:
         text = main_file.read_text(encoding="utf-8", errors="replace")
-        if not text.startswith("---\n"):
+        if not text.startswith("---\n") and not text.startswith("---\r\n"):
             errors.append("SKILL.md must begin with YAML frontmatter")
         else:
             parts = text.split("---", 2)
@@ -34,29 +44,30 @@ def main():
                     errors.append("Distributable Skill name must match its directory name")
         if len(text.splitlines()) > 500:
             warnings.append("SKILL.md exceeds 500 lines (review heuristic, not a hard limit)")
-    if args.distributable:
-        if (root / "workflows").exists():
-            errors.append("Distributable Skills must use references/; workflows/ is not allowed in this repository profile")
-        for nested in root.rglob("*"):
+
+    # Inspect all ordinary/custom support paths for symlinks. Git metadata and protected
+    # local/runtime state are pruned so structural validation does not walk user data.
+    for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
+        current_path = Path(current)
+        kept_dirs = []
+        for name in dirs:
+            nested = current_path / name
             if nested.is_symlink():
-                errors.append(f"Distributable Skill contains a symlink: {nested.relative_to(root)}")
-        references = root / "references"
-        if not references.is_dir() or not any(p.is_file() for p in references.rglob("*")):
-            errors.append("Distributable Skills must contain non-empty references/")
-        allowed_dirs = {"references", "scripts", "schemas", "assets"}
-        for item in root.iterdir() if root.exists() else ():
-            if item.is_dir() and item.name not in allowed_dirs:
-                errors.append(f"Unsupported top-level directory in distributable Skill: {item.name}/")
-            if item.is_symlink():
-                errors.append(f"Distributable Skill contains a symlink: {item.name}")
-    for dirname in ("workflows", "references", "scripts", "assets", "schemas"):
-        d = root / dirname
-        if d.exists() and d.is_dir() and not any(p.is_file() for p in d.rglob("*")):
-            warnings.append(f"{dirname}/ exists but contains no files")
-    for w in warnings:
-        print(f"WARNING: {w}")
-    for e in errors:
-        print(f"ERROR: {e}")
+                errors.append(f"Skill contains a symlink: {nested.relative_to(root)}")
+                continue
+            if name == ".git" or name.casefold() in PROTECTED_DIRS:
+                continue
+            kept_dirs.append(name)
+        dirs[:] = kept_dirs
+        for name in files:
+            nested = current_path / name
+            if nested.is_symlink():
+                errors.append(f"Skill contains a symlink: {nested.relative_to(root)}")
+
+    for warning in warnings:
+        print(f"WARNING: {warning}")
+    for error in errors:
+        print(f"ERROR: {error}")
     if errors:
         raise SystemExit(1)
     print("Structure validation passed.")

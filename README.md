@@ -58,17 +58,17 @@ Discovery writes an inventory to `workspace/inventory/skills.json` by default. R
 
 ## Create a Skill
 
-Create a non-destructive scaffold in the user or project scope:
+Create a non-destructive **candidate scaffold** in the Skill Factory workspace:
 
 ```bash
-# User scope
+# User-scope candidate
 python scripts/create_skill.py --name "Interview Prep" --description "Prepare for structured interviews." --scope user
 
-# Project scope
+# Project-scope candidate
 python scripts/create_skill.py --name "Project Research" --description "Research this project's domain and deliverables." --scope project --project-root "C:/AI Work/职业规划"
 ```
 
-The script creates a starter folder only. AI-assisted design, content authoring, trigger examples, architecture decisions, and evaluation remain part of the creation workflow. Existing Skill folders are never overwritten.
+By default, the candidate is created under `workspace/candidates/<skill-id>/`; the command also prints the proposed user/project installation destination. It never writes to that destination. The candidate contains only the initial `SKILL.md` scaffold; optional directories and files are added only when the approved architecture plan gives them a real purpose and consumer. Complete design, file-purpose planning, validation, and explicit approval of the exact candidate before delivering it. Existing Skills and candidate folders are never overwritten.
 
 ## Import and manage an existing Skill
 
@@ -86,9 +86,25 @@ python scripts/version_manager.py snapshot --skill-id <skill-id> --version-id v2
 
 ## Skill Creator and Skill Evolution
 
-The two independently installable Skills have separate missions and data ownership. Creator handles finite new-Skill creation and initial delivery; Evolution handles ongoing evidence-based maintenance of existing Skills. The combined Skill Suite is only a distribution bundle, not a third Skill or shared Workspace.
+The two independently usable Skills have separate missions and data ownership. Their canonical, self-contained source directories are directly browsable on GitHub:
 
-Build the three installable artifacts from the repository root:
+- [Skill Creator source](skills/skill-creator/) — finite creation and initial delivery.
+- [Skill Evolution source](skills/skill-evolution/) — ongoing, evidence-based maintenance of existing Skills.
+
+Each directory contains its own SKILL.md, references, and every file needed at runtime. You do not need to build a ZIP before using either source directory.
+
+### Install directly from a repository checkout
+
+```bash
+python skills/skill-creator/scripts/install_skill_creator.py --source skills/skill-creator
+python skills/skill-evolution/scripts/install_skill_evolution.py --source skills/skill-evolution
+```
+
+Both installers verify the source inventory, reject symlinks, create a manifest in the installed copy, and refuse to overwrite an existing Skill. The default destination is ~/.agents/skills; add --skills-root to select another root. Refresh/reopen DSH and confirm each Skill is visible.
+
+### Optional ZIP distribution
+
+For offline transfer or release artifacts, run from the repository root:
 
 ```bash
 python scripts/package_skill_creator.py
@@ -96,22 +112,15 @@ python scripts/package_skill_evolution.py
 python scripts/package_skill_suite.py
 ```
 
-The resulting ZIPs are `dist/skill-creator.zip`, `dist/skill-evolution.zip`, and `dist/skill-suite.zip`. Each standalone package has its own SHA-256 manifest and non-overwriting installer.
+The builders copy the canonical Skill source and add SHA-256 manifests; they do not inject runtime files from other repository directories. The optional ZIPs are dist/skill-creator.zip, dist/skill-evolution.zip, and dist/skill-suite.zip. The combined Suite is only a distribution convenience, not a third Skill or shared Workspace.
 
-Install either Skill independently after extracting its ZIP:
-
-```bash
-python scripts/install_skill_creator.py --source ./skill-creator
-python scripts/install_skill_evolution.py --source ./skill-evolution
-```
-
-Or install both as one preflighted transaction from the extracted Suite:
+Install both from an extracted Suite with:
 
 ```bash
 python install_skill_suite.py --source .
 ```
 
-The Suite installer verifies both nested packages and checks that both destinations are available before copying either one. If installation fails during copying or post-copy verification, it removes only the directories created by that attempt. The two Skills remain independent after installation.
+The Suite installer verifies both nested package manifests and preflights both destinations before copying either Skill. The two Skills remain independent after installation.
 
 ### Evolution workspace migration
 
@@ -123,7 +132,7 @@ python scripts/migrate_evolution_workspace.py --source "<old-workspace>/flywheel
 
 Then repeat with `--apply` to copy the files. The source is never deleted or rewritten, existing destinations are never merged or overwritten, and JSONL bytes (including record IDs and timestamps) are preserved. Back up sensitive workspace data before migration. The legacy package identifier `skill-feedback-flywheel` is retained only to identify old installations; no automatic in-place upgrade is performed.
 
-See [Skill Evolution operator guide](docs/EVOLUTION_USER_GUIDE.md), [Creator packaging](packages/skill-creator/references/packaging.md), and [Evolution packaging](packages/skill-evolution/references/packaging.md).
+See [Skill Evolution operator guide](docs/EVOLUTION_USER_GUIDE.md), [Creator packaging](skills/skill-creator/references/packaging.md), and [Evolution packaging](skills/skill-evolution/references/packaging.md).
 
 ## Legacy managed feedback workflow (compatibility)
 

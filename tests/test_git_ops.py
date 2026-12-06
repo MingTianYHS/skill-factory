@@ -4,7 +4,7 @@ from pathlib import Path
 
 from git_ops import (
     GitError, create_branch, create_commit, discover_repo, get_status,
-    resolve_managed_path, require_clean, run_git, stage_paths,
+    reject_ignored_paths, resolve_managed_path, require_clean, run_git, stage_paths,
 )
 
 
@@ -54,6 +54,18 @@ class GitOpsTests(unittest.TestCase):
         with self.assertRaises(GitError):
             require_clean(self.repo, allow_untracked=True)
 
+
+
+    def test_reject_ignored_paths_blocks_new_ignored_files_but_allows_tracked_files(self):
+        (self.repo / ".gitignore").write_text("*.ignored\n", encoding="utf-8")
+        (self.repo / "tracked.ignored").write_text("tracked source\n", encoding="utf-8")
+        run_git(self.repo, ["add", ".gitignore"])
+        run_git(self.repo, ["add", "-f", "tracked.ignored"])
+        create_commit(self.repo, "track ignored source")
+        reject_ignored_paths(self.repo, ["tracked.ignored"])
+        (self.repo / "new.ignored").write_text("new source\n", encoding="utf-8")
+        with self.assertRaisesRegex(GitError, "Git-ignored file"):
+            reject_ignored_paths(self.repo, ["new.ignored"])
 
 if __name__ == "__main__":
     unittest.main()

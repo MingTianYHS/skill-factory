@@ -1,46 +1,101 @@
 #!/usr/bin/env python3
-"""Create a non-destructive Skill package scaffold in a user or project .agents/skills root."""
+"""Create a new Skill scaffold in an isolated candidate directory, never in its install destination."""
 import argparse
+import shutil
 from pathlib import Path
-from common import safe_id
+
+from common import has_symlink_component, safe_id
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "templates" / "skill-template" / "SKILL.md"
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--name", required=True)
-    ap.add_argument("--description", required=True)
-    ap.add_argument("--scope", choices=["user", "project"], required=True)
-    ap.add_argument("--project-root", default="")
-    ap.add_argument("--output-root", default="")
-    a = ap.parse_args()
-    if len(a.description) > 1024 or "\n" in a.description:
-        ap.error("Description must be a single line of at most 1024 characters")
-    slug = safe_id(a.name)
-    if a.output_root:
-        root = Path(a.output_root).expanduser().resolve()
-    elif a.scope == "user":
-        root = Path.home() / ".agents" / "skills"
-    else:
-        if not a.project_root:
-            ap.error("--project-root is required for project scope")
-        root = Path(a.project_root).expanduser().resolve() / ".agents" / "skills"
-    target = root / slug
-    if target.exists():
-        raise SystemExit(f"Refusing to overwrite existing Skill: {target}")
-    text = TEMPLATE.read_text(encoding="utf-8")
-    text = text.replace("{{SKILL_NAME}}", slug).replace("{{SKILL_DESCRIPTION}}", a.description.replace('"', '\\"'))
-    target.mkdir(parents=True, exist_ok=False)
-    try:
-        (target / "SKILL.md").write_text(text, encoding="utf-8")
-        (target / "references").mkdir()
-        (target / "workflows").mkdir()
-    except Exception:
-        import shutil
-        shutil.rmtree(target, ignore_errors=True)
-        raise
-    print(f"Skill scaffold created: {target}")
-    print("Next: complete SKILL.md and any references/workflows, then run validate_skill.py and validate_references.py.")
 
-if __name__ == "__main__": main()
+def _overlaps(left: Path, right: Path) -> bool:
+    return left == right or left in right.parents or right in left.parents
+
+
+def create_candidate(*, name, description, scope, project_root=None,
+                     output_root=None, factory_root=ROOT):
+    if scope not in {"user", "project"}:
+        raise ValueError("scope must be user or project")
+    if len(description) > 1024 or "\n" in description or "\r" in description:
+        raise ValueError("Description must be a single line of at most 1024 characters")
+    slug = safe_id(name)
+    if scope == "user":
+        destination_root = Path.home().resolve() / ".agents" / "skills"
+    else:
+        if not project_root:
+            raise ValueError("project_root is required for project scope")
+        destination_root = Path(project_root).expanduser().resolve() / ".agents" / "skills"
+
+    destination = (destination_root / slug).resolve()
+    if destination.exists():
+        raise FileExistsError(f"Refusing to create a candidate for an existing Skill: {destination}")
+
+    candidate_root = (
+        Path(output_root).expanduser() if output_root
+        else Path(factory_root).expanduser() / "workspace" / "candidates"
+    )
+    if has_symlink_component(candidate_root):
+        raise ValueError("Candidate staging root contains a symlink")
+    candidate_root = candidate_root.resolve()
+    candidate = candidate_root / slug
+    if _overlaps(candidate, destination) or destination_root.resolve() in candidate.parents:
+        raise ValueError("Candidate staging path must be separate from the final Skill destination")
+    if candidate.exists():
+        raise FileExistsError(f"Candidate already exists; refusing to overwrite: {candidate}")
+    template = Path(factory_root).expanduser().resolve() / "templates" / "skill-template" / "SKILL.md"
+    if not template.is_file():
+        raise FileNotFoundError(f"Skill scaffold template is missing: {template}")
+
+    text = template.read_text(encoding="utf-8")
+    text = text.replace("{{SKILL_NAME}}", slug).replace(
+        "{{SKILL_DESCRIPTION}}", description.replace('"', '\\"')
+    )
+    candidate_root.mkdir(parents=True, exist_ok=True)
+    candidate.mkdir(parents=False, exist_ok=False)
+    try:
+        (candidate / "SKILL.md").write_text(text, encoding="utf-8")
+    except Exception:
+        shutil.rmtree(candidate, ignore_errors=True)
+        raise
+
+    return {
+        "candidate": str(candidate),
+        "skill_id": slug,
+        "scope": scope,
+        "proposed_destination": str(destination),
+        "status": "candidate",
+        "files": ["SKILL.md"],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--name", required=True)
+    parser.add_argument("--description", required=True)
+    parser.add_argument("--scope", choices=["user", "project"], required=True)
+    parser.add_argument("--project-root", default="")
+    parser.add_argument(
+        "--output-root", default="",
+        help="Candidate staging root (default: Skill Factory workspace/candidates); never an install destination",
+    )
+    args = parser.parse_args()
+    try:
+        result = create_candidate(
+            name=args.name,
+            description=args.description,
+            scope=args.scope,
+            project_root=args.project_root,
+            output_root=args.output_root or None,
+        )
+    except (FileExistsError, FileNotFoundError, ValueError, OSError) as exc:
+        parser.error(str(exc))
+    import json
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    print("This is an isolated candidate, not an installed Skill.")
+    print("Complete design, validation, and explicit approval of this exact candidate before delivery.")
+
+
+if __name__ == "__main__":
+    main()

@@ -91,6 +91,62 @@ def sensitive_skill_files(root):
     return findings
 
 
+RUNTIME_DIR_NAMES = {
+    "workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__",
+    ".pytest_cache", ".venv", "venv", "secrets", "credentials", ".ssh",
+}
+RUNTIME_FILE_NAMES = {
+    ".ds_store", "thumbs.db", ".env", "id_rsa", "id_ed25519",
+    "known_hosts", "authorized_keys",
+}
+
+
+def is_runtime_data_path(relative):
+    """Return whether a Skill-relative path is protected runtime or credential data."""
+    parts = Path(str(relative).replace("\\", "/")).parts
+    if any(part.casefold() in RUNTIME_DIR_NAMES for part in parts):
+        return True
+    name = parts[-1].casefold() if parts else ""
+    if name in RUNTIME_FILE_NAMES:
+        return True
+    if name.endswith((".pyc", ".pyo", ".pem", ".key", ".p12", ".pfx", ".token")):
+        return True
+    return name.startswith(".env.") and name != ".env.example"
+
+
+def file_manifest(root, *, exclude_runtime_data=True):
+    """Return a stable whole-file manifest without executing or decoding file contents."""
+    import stat
+
+    root = Path(root).expanduser()
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError(f"Manifest root must be a real directory: {root}")
+    root = root.resolve()
+    entries = []
+    for item in iter_skill_files(root, exclude_runtime_data=exclude_runtime_data):
+        relative = item.relative_to(root).as_posix()
+        sample = item.open("rb")
+        try:
+            prefix = sample.read(8192)
+        finally:
+            sample.close()
+        is_text = b"\x00" not in prefix
+        if is_text:
+            try:
+                prefix.decode("utf-8")
+            except UnicodeDecodeError:
+                is_text = False
+        info = item.stat()
+        entries.append({
+            "path": relative,
+            "size": info.st_size,
+            "sha256": sha256_file(item),
+            "mode": format(stat.S_IMODE(info.st_mode), "04o"),
+            "content_kind": "text" if is_text else "binary",
+        })
+    return sorted(entries, key=lambda entry: entry["path"].casefold())
+
+
 def sha256_tree(root, *, exclude_git_metadata=True, exclude_runtime_data=False):
     """Hash every regular file in a Skill tree; never silently omit large files."""
     raw_root = Path(root).expanduser()
@@ -157,3 +213,89 @@ def safe_component(value, label="identifier"):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", value) or value in {".", ".."}:
         raise ValueError(f"Invalid {label}: use 1-80 letters, digits, dots, underscores, or hyphens")
     return value
+
+
+_JSON_SCHEMA_SUPPORTED_KEYWORDS = {
+    "$schema", "title", "description", "type", "required", "properties",
+    "enum", "const", "minLength", "maxLength", "pattern", "minItems",
+    "items", "additionalProperties", "format",
+}
+
+
+def validate_json_schema(instance, schema_path):
+    """Validate the supported, deliberately small JSON Schema subset used by Factory records.
+
+    Unsupported keywords/formats fail closed. This keeps record contracts data-driven without
+    requiring a third-party dependency or maintaining a second hard-coded field contract.
+    """
+    schema_path = Path(schema_path)
+    try:
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Unable to load JSON Schema {schema_path}: {exc}") from exc
+
+    type_map = {
+        "object": lambda value: isinstance(value, dict),
+        "array": lambda value: isinstance(value, list),
+        "string": lambda value: isinstance(value, str),
+        "integer": lambda value: isinstance(value, int) and not isinstance(value, bool),
+        "number": lambda value: isinstance(value, (int, float)) and not isinstance(value, bool),
+        "boolean": lambda value: isinstance(value, bool),
+        "null": lambda value: value is None,
+    }
+
+    def check(value, rule, location="$"):
+        if not isinstance(rule, dict):
+            raise ValueError(f"{schema_path}: schema rule at {location} must be an object")
+        unsupported = set(rule) - _JSON_SCHEMA_SUPPORTED_KEYWORDS
+        if unsupported:
+            raise ValueError(
+                f"{schema_path}: unsupported JSON Schema keywords at {location}: "
+                + ", ".join(sorted(unsupported))
+            )
+        if "const" in rule and value != rule["const"]:
+            raise ValueError(f"{location}: value must equal the schema const")
+        if "enum" in rule and value not in rule["enum"]:
+            raise ValueError(f"{location}: value is not in the schema enum")
+        expected = rule.get("type")
+        if expected is not None:
+            choices = expected if isinstance(expected, list) else [expected]
+            if not any(kind in type_map and type_map[kind](value) for kind in choices):
+                raise ValueError(f"{location}: expected JSON type {expected!r}")
+        if isinstance(value, str):
+            if len(value) < rule.get("minLength", 0):
+                raise ValueError(f"{location}: string is shorter than minLength")
+            if "maxLength" in rule and len(value) > rule["maxLength"]:
+                raise ValueError(f"{location}: string exceeds maxLength")
+            if "pattern" in rule and re.search(rule["pattern"], value) is None:
+                raise ValueError(f"{location}: string does not match the schema pattern")
+            if "format" in rule:
+                if rule["format"] != "date-time":
+                    raise ValueError(f"{schema_path}: unsupported string format {rule['format']!r}")
+                try:
+                    parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+                except ValueError as exc:
+                    raise ValueError(f"{location}: invalid date-time value") from exc
+                if parsed.tzinfo is None:
+                    raise ValueError(f"{location}: date-time must include a timezone")
+        if isinstance(value, dict):
+            for key in rule.get("required", []):
+                if key not in value:
+                    raise ValueError(f"{location}: missing required property {key!r}")
+            properties = rule.get("properties", {})
+            for key, child in value.items():
+                if key in properties:
+                    check(child, properties[key], f"{location}.{key}")
+                elif rule.get("additionalProperties", True) is False:
+                    raise ValueError(f"{location}: unexpected property {key!r}")
+                elif isinstance(rule.get("additionalProperties"), dict):
+                    check(child, rule["additionalProperties"], f"{location}.{key}")
+        if isinstance(value, list):
+            if len(value) < rule.get("minItems", 0):
+                raise ValueError(f"{location}: array has fewer than minItems")
+            if "items" in rule:
+                for index, child in enumerate(value):
+                    check(child, rule["items"], f"{location}[{index}]")
+
+    check(instance, schema)
+    return True

@@ -1,3 +1,4 @@
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,32 +8,47 @@ import install_skill_evolution as installer
 
 
 class EvolutionPackagingTests(unittest.TestCase):
-    def test_build_verify_and_install_package(self):
+    def test_canonical_source_build_and_direct_install(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"
-            (root / "packages" / "skill-evolution" / "references").mkdir(parents=True)
-            (root / "packages" / "skill-evolution" / "SKILL.md").write_text("---\nname: skill-evolution\ndescription: Test package.\n---\n", encoding="utf-8")
-            for name in builder.SCRIPT_FILES:
-                path = root / "scripts" / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("# test\n", encoding="utf-8")
-            for name in builder.SCHEMA_FILES:
-                path = root / "schemas" / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("{}", encoding="utf-8")
-            (root / "docs").mkdir()
-            (root / "docs" / "EVOLUTION_USER_GUIDE.md").write_text("# Guide\n", encoding="utf-8")
+            source = Path(builder.ROOT) / "skills" / "skill-evolution"
+            local_source = root / "skills" / "skill-evolution"
+            root.mkdir()
+            local_source.parent.mkdir(parents=True)
+            shutil.copytree(source, local_source)
+            (local_source / "workspace" / "evolution").mkdir(parents=True)
+            (local_source / "workspace" / "evolution" / "feedback.jsonl").write_text("sensitive\n", encoding="utf-8")
+            (local_source / "scripts" / "__pycache__").mkdir()
+            (local_source / "scripts" / "__pycache__" / "stale.pyc").write_bytes(b"bytecode")
             output = root / "dist" / "skill-evolution"
             archive = root / "dist" / "skill-evolution.zip"
-            result = builder.build_package(root, output, archive)
+            builder.build_package(root, output, archive)
             self.assertTrue(archive.is_file())
+            self.assertFalse((output / "workspace").exists())
+            self.assertFalse((output / "scripts" / "__pycache__").exists())
             verified, manifest = installer.verify_package(output)
             self.assertEqual(manifest["package_id"], "skill-evolution")
-            skills_root = Path(tmp) / "user" / ".agents" / "skills"
-            installed = installer.install_package(verified, skills_root)
+            package_root = Path(tmp) / "package-install" / ".agents" / "skills"
+            installed = installer.install_package(verified, package_root)
             self.assertTrue(Path(installed["installed"], "SKILL.md").is_file())
+            direct_root = Path(tmp) / "direct-install" / ".agents" / "skills"
+            direct = installer.install_package(local_source, direct_root)
+            direct_installed = Path(direct["installed"])
+            self.assertTrue((direct_installed / "PACKAGE-MANIFEST.json").is_file())
+            self.assertFalse((direct_installed / "workspace").exists())
+            self.assertFalse((direct_installed / "scripts" / "__pycache__").exists())
             with self.assertRaisesRegex(ValueError, "already exists"):
-                installer.install_package(verified, skills_root)
+                installer.install_package(local_source, direct_root)
+
+            (local_source / "credentials").mkdir()
+            (local_source / "credentials" / "api-token.json").write_text("secret", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Credential-like"):
+                installer.verify_package(local_source)
+            with self.assertRaisesRegex(ValueError, "Credential-like"):
+                builder.build_package(
+                    root, root / "dist" / "rejected-evolution",
+                    root / "dist" / "rejected-evolution.zip"
+                )
 
 
 if __name__ == "__main__":

@@ -76,5 +76,13 @@ class FlywheelDiagnosisProposalTests(unittest.TestCase):
             )
 
 
+
+    def test_proposal_schema_is_loaded_and_enforced_by_record_generator(self):
+        with self.assertRaisesRegex(ValueError, "missing required property"):
+            proposal.validate_json_schema(
+                {"schema_version": "2.0"},
+                proposal.ROOT / "schemas" / "evolution-proposal.schema.json",
+            )
+
 if __name__ == "__main__":
     unittest.main()
