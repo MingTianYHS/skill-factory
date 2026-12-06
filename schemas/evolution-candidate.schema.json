@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Skill Feedback Flywheel Candidate",
+  "title": "Skill Evolution Candidate",
   "type": "object",
   "required": ["schema_version", "candidate_id", "proposal_id", "skill_id", "repository_root", "source_scope", "target_relative_path", "base_branch", "base_commit", "base_tree_hash", "candidate_branch", "candidate_worktree", "candidate_content", "candidate_hash", "status", "created_at"],
   "properties": {

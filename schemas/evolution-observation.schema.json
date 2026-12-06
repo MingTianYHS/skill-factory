@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Skill Feedback Flywheel Observation",
+  "title": "Skill Evolution Observation",
   "description": "Privacy-minimized observation metadata. Raw conversations and runtime payloads must remain outside this record.",
   "type": "object",
   "required": ["schema_version", "observation_id", "skill_id", "source_type", "capture_mode", "observed_at", "recorded_at", "outcome", "category", "summary", "evidence_completeness", "redacted"],

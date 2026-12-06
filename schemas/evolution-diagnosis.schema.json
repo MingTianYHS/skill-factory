@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Skill Feedback Flywheel Diagnosis",
+  "title": "Skill Evolution Diagnosis",
   "type": "object",
   "required": ["schema_version", "diagnosis_id", "skill_id", "observation_id", "triage_id", "cause", "confidence", "facts", "hypotheses", "reviewed_evidence_references", "recommended_action", "reviewer", "baseline_hash", "proposal_eligible", "eligibility_note", "created_at"],
   "properties": {

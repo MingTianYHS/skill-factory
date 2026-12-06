@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify and install a self-contained Skill Feedback Flywheel package without overwriting."""
+"""Verify and install a self-contained Skill Evolution package without overwriting."""
 import argparse
 import hashlib
 import json
@@ -28,7 +28,7 @@ def verify_package(source):
     if manifest_path.is_symlink() or not manifest_path.is_file():
         raise ValueError("Package manifest is missing or unsafe")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("schema_version") != "1.0" or manifest.get("package_id") != "skill-feedback-flywheel":
+    if manifest.get("schema_version") != "1.0" or manifest.get("package_id") != "skill-evolution":
         raise ValueError("Unsupported package manifest")
     for entry in root.rglob("*"):
         if entry.is_symlink():
@@ -48,7 +48,7 @@ def verify_package(source):
     }
     if actual != set(expected):
         raise ValueError("Package file inventory differs from its manifest")
-    if not (root / "SKILL.md").is_file() or not (root / "scripts" / "flywheel_intake.py").is_file():
+    if not (root / "SKILL.md").is_file() or not (root / "scripts" / "evolution_intake.py").is_file():
         raise ValueError("Package is missing its Skill entrypoint or Feedback Intake CLI")
     return root, manifest
 
@@ -70,7 +70,7 @@ def install_package(source, skills_root):
         raise
     return {"installed": str(destination), "package_id": manifest["package_id"],
             "package_version": manifest.get("package_version"),
-            "next_step": "Refresh/reopen DSH and verify skill-feedback-flywheel is visible."}
+            "next_step": "Refresh/reopen DSH and verify skill-evolution is visible."}
 
 
 def main(argv=None):

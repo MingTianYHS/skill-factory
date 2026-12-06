@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble a self-contained Skill Feedback Flywheel package and ZIP archive."""
+"""Assemble a self-contained Skill Evolution package and ZIP archive."""
 import argparse
 import hashlib
 import json
@@ -11,17 +11,17 @@ from pathlib import Path
 from common import has_symlink_component
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE_ID = "skill-feedback-flywheel"
+PACKAGE_ID = "skill-evolution"
 PACKAGE_VERSION = "1.0.0"
 SCRIPT_FILES = [
-    "flywheel_intake.py", "flywheel_triage.py", "flywheel_diagnose.py",
-    "flywheel_proposal.py", "flywheel_candidate.py", "install_feedback_flywheel.py", "common.py", "git_ops.py",
+    "evolution_intake.py", "evolution_triage.py", "evolution_diagnose.py",
+    "evolution_proposal.py", "evolution_candidate.py", "install_skill_evolution.py", "common.py", "git_ops.py",
     "git_release.py", "validate_skill.py", "validate_structure.py", "validate_references.py",
 ]
 SCHEMA_FILES = [
-    "flywheel-observation.schema.json", "flywheel-triage.schema.json",
-    "flywheel-diagnosis.schema.json", "flywheel-proposal.schema.json",
-    "flywheel-candidate.schema.json", "skill.schema.json",
+    "evolution-observation.schema.json", "evolution-triage.schema.json",
+    "evolution-diagnosis.schema.json", "evolution-proposal.schema.json",
+    "evolution-candidate.schema.json", "skill.schema.json",
 ]
 
 
@@ -37,7 +37,7 @@ def build_package(repo_root, output_dir, archive_path=None):
     root = Path(repo_root).resolve(strict=True)
     source = root / "packages" / PACKAGE_ID
     if not (source / "SKILL.md").is_file():
-        raise ValueError("Feedback Flywheel package source is missing SKILL.md")
+        raise ValueError("Skill Evolution package source is missing SKILL.md")
     output = Path(output_dir).expanduser().absolute()
     archive = Path(archive_path).expanduser().absolute() if archive_path else output.with_suffix(".zip")
     if output.exists() or archive.exists():
