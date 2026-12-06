@@ -38,18 +38,22 @@ The CLI masks some credential-like assignments, bearer strings, and URL query va
 
 An observation is not a diagnosis, proposal, approval, or instruction to change a Skill. Evidence-incomplete observations may be recorded, but must not independently trigger a proposal.
 
-## 3. What must be user-provided
+## 3. Next step: Evidence Triage
+
+After recording an observation, run `python scripts/flywheel_triage.py --skill-id <skill-id>`. Triage checks record validity and whether expected behavior, actual behavior, and evidence references are present. It never diagnoses root cause or permits a proposal. Read `workflows/triage.md` for decision meanings.
+
+## 4. What must be user-provided
 
 The user is authoritative for actual goals, expected behavior, subjective usefulness, missing business constraints, consent to inspect private artifacts, and authorization to modify/publish. Do not infer satisfaction from a technically successful tool call.
 
-## 4. What tests can discover
+## 5. What tests can discover
 
 Tests discover only behavior covered by their fixtures and assertions: trigger boundaries, deterministic script/validator failures, known workflow examples, regressions against prior passing cases, and represented safety/permission boundaries. They cannot establish all real user needs, satisfaction, unseen contexts, or causes of unobserved production failures.
 
-## 5. Classification and privacy
+## 6. Classification and privacy
 
 Keep outcome observation separate from root-cause diagnosis. A failed run may result from Skill design, user input, external tools, model/host execution, or unknown causes. Store concise summaries and stable references only. Redaction patterns are not a guarantee; never store secrets, full conversations, or unnecessary private payloads.
 
-## 6. Minimum normalized record
+## 7. Minimum normalized record
 
 Use `schemas/flywheel-observation.schema.json` to capture Skill identity, optional known version/run identifiers, source and capture mode, timestamps, outcome/category, concise summary, expected/actual behavior, evidence references, completeness, and redaction status. An observation is not a diagnosis or change authorization. Frequency is triage evidence, not proof of causation.
