@@ -68,13 +68,13 @@ def load_candidate(proposal_id):
 
 
 def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, accepted_by):
+    if source_scope not in {"user", "project"}:
+        raise ValueError("source_scope must be user or project")
     proposal, proposal_path = load_proposal(proposal_id)
     if proposal.get("status") != "draft":
         raise ValueError("Only a draft proposal can be explicitly accepted for candidate creation")
     if not accepted_by.strip():
         raise ValueError("accepted_by is required")
-    if source_scope not in {"user", "project"}:
-        raise ValueError("source_scope must be user or project")
     raw_repo = Path(repository).expanduser()
     if has_symlink_component(raw_repo):
         raise ValueError("Repository path contains a symlink")
