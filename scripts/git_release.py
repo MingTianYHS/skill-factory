@@ -5,7 +5,7 @@ import shutil
 import uuid
 from pathlib import Path, PurePosixPath
 
-from common import sha256_tree, iter_skill_files, utc_now, write_json, append_jsonl, has_symlink_component
+from common import sha256_tree, file_manifest, iter_skill_files, is_runtime_data_path, utc_now, write_json, append_jsonl, has_symlink_component
 from git_ops import (
     GitError, discover_repo, get_status, require_clean, resolve_managed_path,
     create_worktree, reject_ignored_paths, stage_paths, run_git, create_commit, merge_ff,
@@ -73,7 +73,8 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
     source_scope = manifest.get("source_scope") or (manifest.get("source") or {}).get("scope") or ""
     repo_type = _repo_type(repo_root, dest, relative, skill_id, source_scope)
     require_clean(repo_root)
-    current_hash = sha256_tree(dest) if dest.is_dir() else "absent"
+    exclude_runtime_data = bool(manifest.get("exclude_runtime_data", False))
+    current_hash = sha256_tree(dest, exclude_runtime_data=exclude_runtime_data) if dest.is_dir() else "absent"
     expected = expected_current_hash or manifest.get("base_hash", "")
     if current_hash != expected:
         raise GitError(
@@ -89,6 +90,8 @@ def approve_candidate(*, repository: Path, destination: Path, allowed_roots,
         "skill_id": skill_id,
         "candidate_id": candidate_id,
         "candidate_hash": candidate_hash,
+        "candidate_manifest": manifest.get("candidate_manifest"),
+        "exclude_runtime_data": exclude_runtime_data,
         "repository_root": str(repo_root),
         "repository_type": repo_type,
         "source_scope": source_scope,
@@ -115,34 +118,64 @@ def _is_within(path: Path, root: Path) -> bool:
         return False
 
 
-def _copy_candidate_into_worktree(source: Path, target: Path, *, repository_root: Path) -> None:
-    if target.resolve() == repository_root.resolve():
-        for child in list(target.iterdir()):
-            if child.name == ".git":
-                continue
-            if child.is_symlink():
-                raise GitError(f"Unexpected symlink in release worktree: {child}")
-            if child.is_dir():
-                shutil.rmtree(child)
-            else:
-                child.unlink()
-        for child in source.iterdir():
-            if child.name == ".git":
-                continue
-            if child.is_symlink():
-                raise GitError(f"Candidate contains a symlink: {child}")
-            destination = target / child.name
-            if child.is_dir():
-                shutil.copytree(child, destination, ignore=shutil.ignore_patterns(".git"))
-            else:
-                shutil.copy2(child, destination)
+def _copy_candidate_into_worktree(
+    source: Path, target: Path, *, repository_root: Path,
+    exclude_runtime_data: bool = False,
+) -> None:
+    if not exclude_runtime_data:
+        if target.resolve() == repository_root.resolve():
+            for child in list(target.iterdir()):
+                if child.name == ".git":
+                    continue
+                if child.is_symlink():
+                    raise GitError(f"Unexpected symlink in release worktree: {child}")
+                if child.is_dir():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
+            for child in source.iterdir():
+                if child.name == ".git":
+                    continue
+                if child.is_symlink():
+                    raise GitError(f"Candidate contains a symlink: {child}")
+                destination = target / child.name
+                if child.is_dir():
+                    shutil.copytree(child, destination, ignore=shutil.ignore_patterns(".git"))
+                else:
+                    shutil.copy2(child, destination)
+            return
+        if target.exists():
+            if target.is_symlink() or not target.is_dir():
+                raise GitError(f"Release target is not a real directory: {target}")
+            shutil.rmtree(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(source, target, ignore=shutil.ignore_patterns(".git"))
         return
-    if target.exists():
-        if target.is_symlink() or not target.is_dir():
-            raise GitError(f"Release target is not a real directory: {target}")
-        shutil.rmtree(target)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(source, target, ignore=shutil.ignore_patterns(".git"))
+
+    # Preserve protected local/runtime data already present in the release Worktree.
+    # Replace only files that belong to the approved, non-protected Skill manifest.
+    if target.exists() and (target.is_symlink() or not target.is_dir()):
+        raise GitError(f"Release target is not a real directory: {target}")
+    target.mkdir(parents=True, exist_ok=True)
+    for existing in iter_skill_files(target, exclude_runtime_data=True):
+        existing.unlink()
+    import os
+    for current, dirs, _ in os.walk(target, topdown=False, followlinks=False):
+        current_path = Path(current)
+        for name in dirs:
+            child = current_path / name
+            relative = child.relative_to(target).as_posix()
+            if name == ".git" or is_runtime_data_path(relative) or child.is_symlink():
+                continue
+            try:
+                child.rmdir()
+            except OSError:
+                pass
+    for item in iter_skill_files(source, exclude_runtime_data=True):
+        relative = item.relative_to(source)
+        destination = target / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(item, destination)
 
 
 def publish_candidate(*, repository: Path, candidate_content: Path, approval_path: Path,
@@ -157,8 +190,13 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
         raise GitError("Candidate hash differs from the approved hash")
     if approval.get("status") != "approved":
         raise GitError("Approval is not in approved state")
-    if sha256_tree(candidate_content) != candidate_hash:
+    exclude_runtime_data = bool(approval.get("exclude_runtime_data", False))
+    candidate_manifest = file_manifest(candidate_content, exclude_runtime_data=exclude_runtime_data)
+    if sha256_tree(candidate_content, exclude_runtime_data=exclude_runtime_data) != candidate_hash:
         raise GitError("Candidate content changed after approval")
+    expected_manifest = approval.get("candidate_manifest")
+    if expected_manifest is not None and expected_manifest != candidate_manifest:
+        raise GitError("Candidate file manifest differs from the approved manifest")
     status = get_status(repo_root)
     if status.branch == "(detached)":
         raise GitError("Cannot promote into a detached HEAD")
@@ -191,7 +229,7 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
     try:
         candidate_source = Path(candidate_content).resolve()
         candidate_paths = []
-        for item in iter_skill_files(candidate_source):
+        for item in iter_skill_files(candidate_source, exclude_runtime_data=exclude_runtime_data):
             item_relative = item.relative_to(candidate_source).as_posix()
             candidate_paths.append(item_relative if relative == "." else f"{relative}/{item_relative}")
             parts = PurePosixPath(item_relative).parts
@@ -207,7 +245,10 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
         # Check the baseline ignore rules before candidate replacement can remove
         # or modify the repository's .gitignore files.
         reject_ignored_paths(worktree, candidate_paths)
-        _copy_candidate_into_worktree(candidate_source, target, repository_root=worktree)
+        _copy_candidate_into_worktree(
+            candidate_source, target, repository_root=worktree,
+            exclude_runtime_data=exclude_runtime_data,
+        )
         reject_ignored_paths(worktree, candidate_paths)
         stage_paths(worktree, [relative], allow_repo_root=(relative == "."))
         staged = run_git(worktree, ["diff", "--cached", "--name-only"]).stdout.splitlines()
@@ -216,9 +257,12 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
         if relative != "." and any(not (name == relative or name.startswith(relative.rstrip("/") + "/")) for name in staged):
             raise GitError("Staged diff escaped the approved Skill path")
         commit = create_commit(worktree, f"Release Skill {skill_id} candidate {candidate_id}")
-        actual = sha256_tree(target)
+        actual = sha256_tree(target, exclude_runtime_data=exclude_runtime_data)
+        published_manifest = file_manifest(target, exclude_runtime_data=exclude_runtime_data)
         if actual != candidate_hash:
             raise GitError("Post-commit target hash differs from the approved candidate hash")
+        if expected_manifest is not None and published_manifest != expected_manifest:
+            raise GitError("Published Skill file manifest differs from the approved candidate manifest")
         if get_status(repo_root).head != approval["base_commit"]:
             raise GitError("Release branch moved after approval; refusing promotion")
         require_clean(repo_root)
@@ -230,7 +274,10 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
             "target_relative_path": relative, "base_commit": approval["base_commit"],
             "base_branch": approval["base_branch"],
             "release_commit": commit, "release_branch": branch,
-            "candidate_hash": candidate_hash, "approved_by": approval["approved_by"],
+            "candidate_hash": candidate_hash,
+            "candidate_manifest": candidate_manifest,
+            "published_manifest": published_manifest,
+            "approved_by": approval["approved_by"],
             "released_at": utc_now(), "status": "promoting",
         }
         write_json(record_path, record)

@@ -93,7 +93,7 @@ def sensitive_skill_files(root):
 
 RUNTIME_DIR_NAMES = {
     "workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__",
-    ".pytest_cache", ".venv", "venv",
+    ".pytest_cache", ".venv", "venv", "secrets", "credentials", ".ssh",
 }
 RUNTIME_FILE_NAMES = {
     ".ds_store", "thumbs.db", ".env", "id_rsa", "id_ed25519",
@@ -130,7 +130,7 @@ def file_manifest(root, *, exclude_runtime_data=True):
             prefix = sample.read(8192)
         finally:
             sample.close()
-        is_text = b"\\x00" not in prefix
+        is_text = b"\x00" not in prefix
         if is_text:
             try:
                 prefix.decode("utf-8")

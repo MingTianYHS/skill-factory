@@ -93,7 +93,7 @@ def sensitive_skill_files(root):
 
 RUNTIME_DIR_NAMES = {
     "workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__",
-    ".pytest_cache", ".venv", "venv",
+    ".pytest_cache", ".venv", "venv", "secrets", "credentials", ".ssh",
 }
 RUNTIME_FILE_NAMES = {
     ".ds_store", "thumbs.db", ".env", "id_rsa", "id_ed25519",

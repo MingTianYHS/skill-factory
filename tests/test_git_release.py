@@ -5,7 +5,7 @@ from unittest.mock import patch
 import release_manager
 from pathlib import Path
 
-from common import sha256_tree, write_json
+from common import file_manifest, sha256_tree, write_json
 from git_ops import run_git
 from git_release import approve_candidate, publish_candidate, rollback_release
 
@@ -301,6 +301,71 @@ class GitReleaseTests(unittest.TestCase):
             ]):
                 with self.assertRaisesRegex(Exception, "Project Skills must remain parent-managed"):
                     release_manager.main()
+
+
+    def test_release_manifest_preserves_protected_runtime_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "skill-repo"
+            destination = self.make_repo(root)
+            (root / ".gitignore").write_text("workspace/\\n", encoding="utf-8")
+            run_git(root, ["add", ".gitignore"])
+            run_git(root, ["commit", "-m", "ignore runtime"])
+            runtime = root / "workspace"
+            runtime.mkdir()
+            (runtime / "state.json").write_text('{"local": true}', encoding="utf-8")
+
+            workspace = Path(td) / "factory-workspace"
+            candidate = workspace / "candidate"
+            candidate.mkdir(parents=True)
+            (candidate / "SKILL.md").write_text("new skill text\\n", encoding="utf-8")
+            digest = sha256_tree(candidate, exclude_runtime_data=True)
+            manifest = file_manifest(candidate, exclude_runtime_data=True)
+            base_hash = sha256_tree(destination, exclude_runtime_data=True)
+            approval = approve_candidate(
+                repository=root, destination=destination, allowed_roots=[root],
+                candidate_hash=digest, candidate_id="PROP-RUNTIME", skill_id="demo-skill",
+                approved_by="test", evaluation={"status": "passed", "candidate_hash": digest},
+                manifest={"asset_id": "asset-test", "base_hash": base_hash,
+                          "exclude_runtime_data": True, "candidate_manifest": manifest},
+                expected_current_hash=base_hash,
+            )
+            approval_path = workspace / "approval.json"
+            write_json(approval_path, approval)
+            release = publish_candidate(
+                repository=root, candidate_content=candidate, approval_path=approval_path,
+                approval=approval, skill_id="demo-skill", candidate_id="PROP-RUNTIME",
+                candidate_hash=digest, workspace_root=workspace,
+            )
+            self.assertEqual(release["status"], "released")
+            self.assertEqual((runtime / "state.json").read_text(encoding="utf-8"), '{"local": true}')
+            self.assertEqual(release["candidate_manifest"], release["published_manifest"])
+
+    def test_release_rejects_candidate_manifest_drift(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "skill-repo"
+            destination = self.make_repo(root)
+            workspace = Path(td) / "factory-workspace"
+            candidate = workspace / "candidate"
+            candidate.mkdir(parents=True)
+            (candidate / "SKILL.md").write_text("candidate\\n", encoding="utf-8")
+            digest = sha256_tree(candidate)
+            manifest = file_manifest(candidate)
+            approval = approve_candidate(
+                repository=root, destination=destination, allowed_roots=[root],
+                candidate_hash=digest, candidate_id="PROP-MANIFEST", skill_id="demo-skill",
+                approved_by="test", evaluation={"status": "passed", "candidate_hash": digest},
+                manifest={"asset_id": "asset-test", "base_hash": sha256_tree(destination),
+                          "candidate_manifest": manifest},
+            )
+            (candidate / "extra.txt").write_text("changed after approval", encoding="utf-8")
+            approval_path = workspace / "approval.json"
+            write_json(approval_path, approval)
+            with self.assertRaisesRegex(Exception, "changed after approval|manifest"):
+                publish_candidate(
+                    repository=root, candidate_content=candidate, approval_path=approval_path,
+                    approval=approval, skill_id="demo-skill", candidate_id="PROP-MANIFEST",
+                    candidate_hash=digest, workspace_root=workspace,
+                )
 
 if __name__ == "__main__":
     unittest.main()
