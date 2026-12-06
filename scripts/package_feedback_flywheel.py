@@ -15,7 +15,7 @@ PACKAGE_ID = "skill-feedback-flywheel"
 PACKAGE_VERSION = "1.0.0"
 SCRIPT_FILES = [
     "flywheel_intake.py", "flywheel_triage.py", "flywheel_diagnose.py",
-    "flywheel_proposal.py", "flywheel_candidate.py", "common.py", "git_ops.py",
+    "flywheel_proposal.py", "flywheel_candidate.py", "install_feedback_flywheel.py", "common.py", "git_ops.py",
     "git_release.py", "validate_skill.py", "validate_structure.py", "validate_references.py",
 ]
 SCHEMA_FILES = [
