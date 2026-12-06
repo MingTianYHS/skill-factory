@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add human-reviewed Flywheel diagnosis and gated, bounded improvement proposal CLIs with dedicated schemas and tests.
+
+
 - Add deterministic Evidence Triage with observation-contract checks, evidence completeness decisions, and a hard gate preventing triage from authorizing proposals.
 - Add a dedicated triage schema, CLI workflow, tests, and CI coverage.
 
