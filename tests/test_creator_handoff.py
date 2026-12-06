@@ -7,6 +7,8 @@ from pathlib import Path
 
 CREATOR_ROOT = Path(__file__).resolve().parents[1] / "skills" / "skill-creator"
 CREATOR_SCRIPTS = CREATOR_ROOT / "scripts"
+# Do not create __pycache__ inside the canonical source tree during tests.
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(CREATOR_SCRIPTS))
 
 from validate_handoff import validate_handoff_file, validate_instance  # noqa: E402
