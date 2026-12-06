@@ -213,9 +213,11 @@ def process_file(input_path, output_root, *, observation_id=None, repo_root=ROOT
         name = record["skill_id"] if record.get("skill_id") else "intake-errors"
         grouped.setdefault(name, []).append(record)
     for name, batch in grouped.items():
-        append_jsonl(destination_root / (name + ".jsonl"), batch[0]) if len(batch) == 1 else [
-            append_jsonl(destination_root / (name + ".jsonl"), item) for item in batch
-        ]
+        destination = destination_root / (name + ".jsonl")
+        if has_symlink_component(destination):
+            raise ValueError("Triage output file or an ancestor is a symlink")
+        for item in batch:
+            append_jsonl(destination, item)
     return records
 
 
