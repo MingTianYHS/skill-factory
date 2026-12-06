@@ -158,8 +158,10 @@ def evaluate_candidate(proposal_id, acceptance_evidence, regression_evidence):
     repo = Path(record["candidate_worktree"])
     if not content.is_dir() or has_symlink_component(content):
         raise ValueError("Candidate content path is missing or unsafe")
+    acceptance_evidence = [x.strip() for x in acceptance_evidence if x.strip()]
+    regression_evidence = [x.strip() for x in regression_evidence if x.strip()]
     if not acceptance_evidence or not regression_evidence:
-        raise ValueError("Provide both acceptance and regression evidence; describe the actual checks performed")
+        raise ValueError("Provide non-empty acceptance and regression evidence; describe the actual checks performed")
     commands = [
         ("skill_metadata", [sys.executable, str(ROOT / "scripts/validate_skill.py"), "--skill", str(content)]),
         ("skill_structure", [sys.executable, str(ROOT / "scripts/validate_structure.py"), "--skill", str(content)]),
