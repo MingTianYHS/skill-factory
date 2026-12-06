@@ -12,7 +12,7 @@
 **Reason:** The existing v1.2 package already uses this structure and DSH is the primary operating environment.  
 **Consequence:** Do not introduce a web service or microservice architecture as a prerequisite.
 
-## ADR-003 — Two separately governed feedback flywheels
+## ADR-003 — Two separately governed feedback evolution loops
 
 **Decision:** Keep the user-Skill feedback/evolution loop separate from the privileged Factory self-maintenance loop. They may reuse low-level record and analysis mechanisms, but they have distinct subjects, candidate paths, approvals, and release targets.  
 **Reason:** Factory must learn from its own operation without allowing ordinary Skill workflows to bypass Factory release protection.  
@@ -30,27 +30,27 @@
 **Reason:** The current fixture evaluator does not invoke a live DSH Agent.  
 **Consequence:** No generic quality score may conceal the evidence source or imply unverified runtime compatibility.
 
-## ADR-006 — Creator hands off to an independent Skill Feedback Flywheel
+## ADR-006 — Creator hands off to an independent Skill Evolution
 
 **Status:** Accepted; package specifications are staged on the v2.1.0 development branch.
 
 **Decision:** Separate the one-time creation mission from the ongoing evolution mission:
 - **Skill Creator** discovers a reusable need, decides whether a Skill is warranted, designs and builds a new Skill, validates it, obtains approval, publishes its initial version, and issues a compact Skill Handoff. Its mission ends at verified delivery.
-- **Skill Feedback Flywheel** observes an already-existing Skill over time, gathers available feedback, distinguishes likely root causes, diagnoses evidence-backed opportunities, proposes bounded changes, validates regressions, obtains approval, publishes approved versions, and observes outcomes.
+- **Skill Evolution** observes an already-existing Skill over time, gathers available feedback, distinguishes likely root causes, diagnoses evidence-backed opportunities, proposes bounded changes, validates regressions, obtains approval, publishes approved versions, and observes outcomes.
 - The two Skills own separate workflows and business records. They do not share a business Workspace or require one another at runtime.
-- Their only defined lifecycle handoff is an optional, versioned Skill Handoff contract. The Flywheel can also onboard Skills created elsewhere; Creator does not require the Flywheel to be installed.
+- Their only defined lifecycle handoff is an optional, versioned Skill Handoff contract. The Evolution can also onboard Skills created elsewhere; Creator does not require the Evolution to be installed.
 - Git, hashing, Worktrees, validators, approval checks, release, rollback, and audit primitives may be reused as low-level tools or libraries. This does not imply shared business state, a mandatory third Shared Skill, or an undeclared sibling-package dependency.
 
 **Reason:** Creation has a finite acceptance point: a new Skill has been designed, tested, approved, and delivered. Ongoing evolution is a different operating responsibility driven by real-world observations and preservation of the Skill's established purpose. A shared workflow or workspace would couple two missions that should be independently usable.
 
 **Consequences:**
 - Creator owns creation-time requirements, architecture decisions, initial tests, initial release evidence, and the handoff record. It does not own routine post-release monitoring or iterative maintenance.
-- The Flywheel owns its own feedback intake, observations, diagnosis, proposals, regression evidence, approvals, release records, and outcome tracking.
+- The Evolution owns its own feedback intake, observations, diagnosis, proposals, regression evidence, approvals, release records, and outcome tracking.
 - A handoff is descriptive metadata, not an authorization to inspect private runtime data, edit a source tree, or publish. The receiving workflow re-verifies identity, ownership, source path, repository state, baseline hash, and user authorization.
-- Feedback is not automatically a Skill defect. The Flywheel must distinguish instruction/design issues from user-input gaps, external-tool failures, and model/runtime execution failures.
-- The Flywheel must preserve the Skill's declared purpose. A material change of mission is a proposal to create a distinct Skill, not an ordinary improvement.
+- Feedback is not automatically a Skill defect. The Evolution must distinguish instruction/design issues from user-input gaps, external-tool failures, and model/runtime execution failures.
+- The Evolution must preserve the Skill's declared purpose. A material change of mission is a proposal to create a distinct Skill, not an ordinary improvement.
 - No automatic telemetry or DSH inter-Skill invocation is assumed. Feedback sources must be explicitly available (user reports, supplied logs, tests, or documented runtime integrations).
-- Factory self-maintenance remains a third, privileged concern and is not the user-Skill Feedback Flywheel.
+- Factory self-maintenance remains a third, privileged concern and is not the user-Skill Evolution.
 - Existing v2.1.0 Git-Native safety invariants remain unchanged.
 
-See `docs/plans/creator-feedback-flywheel-architecture.md` for the responsibility model, handoff contract, migration plan, and acceptance gates.
+See `docs/plans/creator-feedback-evolution-architecture.md` for the responsibility model, handoff contract, migration plan, and acceptance gates.
