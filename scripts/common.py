@@ -158,8 +158,6 @@ def sha256_tree(root, *, exclude_git_metadata=True, exclude_runtime_data=False):
                                  exclude_runtime_data=exclude_runtime_data, reject_symlinks=True):
         rel = item.relative_to(root).as_posix()
         h.update(rel.encode("utf-8")); h.update(bytes([0]))
-        import stat
-        h.update(format(stat.S_IMODE(item.stat().st_mode), "04o").encode("ascii")); h.update(bytes([0]))
         h.update(sha256_file(item).encode("ascii"))
     return h.hexdigest()
 

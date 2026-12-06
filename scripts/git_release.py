@@ -277,6 +277,7 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
             "candidate_hash": candidate_hash,
             "candidate_manifest": candidate_manifest,
             "published_manifest": published_manifest,
+            "exclude_runtime_data": exclude_runtime_data,
             "approved_by": approval["approved_by"],
             "released_at": utc_now(), "status": "promoting",
         }
@@ -285,6 +286,13 @@ def publish_candidate(*, repository: Path, candidate_content: Path, approval_pat
             merged = merge_ff(repo_root, branch)
             if merged != commit:
                 raise GitError("Promoted HEAD does not equal the approved release commit")
+            published_target = repo_root if relative == "." else repo_root.joinpath(*PurePosixPath(relative).parts)
+            final_manifest = file_manifest(published_target, exclude_runtime_data=exclude_runtime_data)
+            final_hash = sha256_tree(published_target, exclude_runtime_data=exclude_runtime_data)
+            if final_hash != candidate_hash or (expected_manifest is not None and final_manifest != expected_manifest):
+                raise GitError("Promoted destination manifest differs from the exact approved candidate")
+            record["published_manifest"] = final_manifest
+            record["published_hash"] = final_hash
         except Exception as exc:
             record["status"] = "blocked"
             record["blocked_reason"] = str(exc)
@@ -352,7 +360,15 @@ def _update_managed_records(workspace_root: Path, skill_id: str, candidate_conte
             version_dir = workspace / "managed" / skill_id / "versions" / version_id
             version_content = version_dir / "content"
             version_content.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(candidate_content, version_content, ignore=shutil.ignore_patterns(".git"))
+            if release.get("exclude_runtime_data", False):
+                version_content.mkdir(parents=True, exist_ok=False)
+                for item in iter_skill_files(candidate_content, exclude_runtime_data=True):
+                    relative = item.relative_to(candidate_content)
+                    destination = version_content / relative
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(item, destination)
+            else:
+                shutil.copytree(candidate_content, version_content, ignore=shutil.ignore_patterns(".git"))
             write_json(version_dir / "version.json", {
                 "schema_version": "2.1", "skill_id": skill_id, "version_id": version_id,
                 "parent_version_id": previous, "content_hash": candidate_hash,

@@ -531,6 +531,7 @@ def release_candidate(proposal_id):
             "base_branch": approval["base_branch"], "base_commit": approval["base_commit"],
             "release_commit": released_head, "candidate_hash": approval["candidate_hash"],
             "candidate_manifest": current_manifest, "published_manifest": published_manifest,
+            "exclude_runtime_data": True,
             "protected_paths": record.get("protected_paths", []),
             "status": "released", "approved_by": approval["approved_by"],
             "released_at": utc_now(),
