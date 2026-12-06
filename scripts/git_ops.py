@@ -198,6 +198,18 @@ def reject_ignored_paths(repo: Path, paths: Sequence[str]) -> None:
     for path in paths:
         safe = resolve_managed_path(root, Path(path), allow_repo_root=False)
         try:
+            tracked = subprocess.run(
+                [executable, "-C", str(root), "ls-files", "--error-unmatch", "--", safe],
+                cwd=root, text=True, capture_output=True, timeout=15, shell=False, env=env,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise GitError(f"Timed out checking Git tracking state for {safe}") from exc
+        if tracked.returncode == 0:
+            # Existing tracked files remain publishable even if a later ignore rule matches them.
+            continue
+        if tracked.returncode != 1:
+            raise GitError(f"Unable to evaluate Git tracking state for {safe}: {tracked.stderr.strip()}")
+        try:
             result = subprocess.run(
                 [executable, "-C", str(root), "check-ignore", "--no-index", "-q", "--", safe],
                 cwd=root, text=True, capture_output=True, timeout=15, shell=False, env=env,

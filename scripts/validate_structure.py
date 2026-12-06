@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
 """Validate required Skill entry metadata without imposing a fixed support-directory layout."""
 import argparse
+import os
 import re
 from pathlib import Path
+
+
+PROTECTED_DIRS = {
+    "workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__",
+    ".pytest_cache", ".venv", "venv", "secrets", "credentials", ".ssh",
+}
 
 
 def main():
@@ -21,16 +28,16 @@ def main():
         errors.append("Missing top-level SKILL.md")
     else:
         text = main_file.read_text(encoding="utf-8", errors="replace")
-        if not text.startswith("---\n") and not text.startswith("---\r\n"):
+        if not text.startswith("---\\n") and not text.startswith("---\\r\\n"):
             errors.append("SKILL.md must begin with YAML frontmatter")
         else:
             parts = text.split("---", 2)
             front = parts[1] if len(parts) > 1 else ""
             for key in ("name:", "description:"):
-                if not re.search(rf"(?m)^{re.escape(key)}\s*\S", front):
+                if not re.search(rf"(?m)^{re.escape(key)}\\s*\\S", front):
                     errors.append(f"Frontmatter missing non-empty {key[:-1]}")
             if args.distributable:
-                name = re.search(r"(?m)^name:\s*([a-z0-9-]+)\s*$", front)
+                name = re.search(r"(?m)^name:\\s*([a-z0-9-]+)\\s*$", front)
                 if not name:
                     errors.append("Distributable Skill name must be lowercase kebab-case")
                 elif name.group(1) != root.name:
@@ -38,17 +45,24 @@ def main():
         if len(text.splitlines()) > 500:
             warnings.append("SKILL.md exceeds 500 lines (review heuristic, not a hard limit)")
 
-    # A Skill may use any supporting directory name and any file extension.
-    # The only structural filesystem prohibition here is symlinks.
-    for nested in root.rglob("*"):
-        if nested.is_symlink():
-            errors.append(f"Skill contains a symlink: {nested.relative_to(root)}")
-
-    for item in root.iterdir():
-        if item.is_dir() and item.name != ".git" and not any(
-            child.is_file() for child in item.rglob("*") if not child.is_symlink()
-        ):
-            warnings.append(f"{item.name}/ exists but contains no regular files")
+    # Inspect all ordinary/custom support paths for symlinks. Git metadata and protected
+    # local/runtime state are pruned so structural validation does not walk user data.
+    for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
+        current_path = Path(current)
+        kept_dirs = []
+        for name in dirs:
+            nested = current_path / name
+            if nested.is_symlink():
+                errors.append(f"Skill contains a symlink: {nested.relative_to(root)}")
+                continue
+            if name == ".git" or name.casefold() in PROTECTED_DIRS:
+                continue
+            kept_dirs.append(name)
+        dirs[:] = kept_dirs
+        for name in files:
+            nested = current_path / name
+            if nested.is_symlink():
+                errors.append(f"Skill contains a symlink: {nested.relative_to(root)}")
 
     for warning in warnings:
         print(f"WARNING: {warning}")
