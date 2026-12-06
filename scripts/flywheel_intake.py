@@ -233,7 +233,7 @@ def main(argv=None):
         if has_symlink_component(output_root):
             raise ValueError("Observation output path or one of its ancestors is a symlink")
         output_root = output_root.resolve()
-        if not is_within(output_root, ROOT / "workspace" / "flywheel"):
+        if not is_within(output_root, ROOT / "workspace" / "flywheel" / "observations"):
             raise ValueError("Output must remain inside repository workspace/flywheel")
         destination = output_root / (record["skill_id"] + ".jsonl")
         if has_symlink_component(destination):
