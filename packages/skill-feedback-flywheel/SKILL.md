@@ -18,6 +18,7 @@ Load only the workflow needed:
 - Bounded proposal drafting: `workflows/proposal.md`
 - Bounded improvement: `workflows/improve.md`
 - Candidate, regression, approval, release, rollback: `workflows/candidate-release.md`
+- Standalone package build and installation: `workflows/packaging.md`
 - Read-only audit: `workflows/audit.md`
 - Candidate and regression evaluation: `workflows/regression.md`
 
@@ -73,6 +74,8 @@ Run `python scripts/flywheel_diagnose.py` only after a `ready_for_diagnosis` tri
 
 An accepted proposal can be advanced through `scripts/flywheel_candidate.py`: `prepare` creates an isolated Git Worktree from the exact proposal baseline; `inspect` checks the candidate; `evaluate` runs static validators and records human-supplied acceptance/regression evidence; `approve` binds approval to the exact candidate hash, repository, destination, and allowed roots; `release` promotes through Git-native release primitives; `rollback` creates a guarded Git revert. Every stage is explicit. See `workflows/candidate-release.md`.
 
-## Current packaging status
+## Packaging and maturity
 
-This package entry point remains a prototype. Automatic observation integrations, standalone artifact packaging, and full lifecycle integration remain incomplete; do not claim production readiness.
+Build a self-contained directory and ZIP with `python scripts/package_feedback_flywheel.py`; install an extracted package with `python scripts/install_feedback_flywheel.py --source <package-dir>`. The installer verifies the package SHA-256 manifest and never overwrites an existing installation. See `workflows/packaging.md` and the repository's `docs/FEEDBACK_FLYWHEEL_USER_GUIDE.md`.
+
+The manual intake-to-release lifecycle and standalone package assembly are implemented as a usable prototype. Passive DSH telemetry is not implemented or verified; human-supplied acceptance/regression evidence is not independently executed by the candidate CLI; and Windows + DSH end-to-end acceptance remains outstanding. Do not claim production readiness.
