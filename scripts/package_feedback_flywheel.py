@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
+from common import has_symlink_component
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE_ID = "skill-feedback-flywheel"
@@ -41,8 +42,15 @@ def build_package(repo_root, output_dir, archive_path=None):
     archive = Path(archive_path).expanduser().absolute() if archive_path else output.with_suffix(".zip")
     if output.exists() or archive.exists():
         raise ValueError("Output directory or archive already exists; refusing to overwrite")
-    if output == root or root in output.parents or output in root.parents:
-        raise ValueError("Output must be outside the source repository tree")
+    if output == source or source in output.parents or output in source.parents:
+        raise ValueError("Output must not overlap the source Skill package directory")
+    if archive == output or output in archive.parents:
+        raise ValueError("Archive must be outside the package output directory")
+    if has_symlink_component(output) or has_symlink_component(archive):
+        raise ValueError("Output path or an ancestor is a symlink")
+    for path in source.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"Source package contains a symlink: {path}")
     output.parent.mkdir(parents=True, exist_ok=True)
     archive.parent.mkdir(parents=True, exist_ok=True)
     staging = output.with_name(output.name + ".staging")
@@ -89,6 +97,8 @@ def build_package(repo_root, output_dir, archive_path=None):
         )
         staging.rename(output)
         archive_tmp = archive.with_name(archive.name + ".tmp")
+        if has_symlink_component(archive_tmp) or archive_tmp.exists():
+            raise ValueError("Archive temporary path already exists or is unsafe")
         with zipfile.ZipFile(archive_tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for path in sorted(output.rglob("*")):
                 if path.is_file():
