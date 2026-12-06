@@ -18,7 +18,7 @@ def _ignore_runtime_artifacts(directory,names):
     return [name for name in names if name in RUNTIME_DIRS or name.endswith((".pyc",".pyo"))]
 
 REQUIRED_SCRIPTS=("evolution_intake.py","evolution_triage.py","evolution_diagnose.py","evolution_proposal.py",
-"evolution_candidate.py","install_skill_evolution.py","migrate_evolution_workspace.py","common.py","git_ops.py",
+"evolution_candidate.py","evolution_inventory.py","install_skill_evolution.py","migrate_evolution_workspace.py","common.py","git_ops.py",
 "git_release.py","validate_skill.py","validate_structure.py","validate_references.py")
 
 SENSITIVE_DIRS={"secrets","credentials",".ssh"}
@@ -83,8 +83,15 @@ def verify_package(source):
         expected[Path(rel).as_posix()]=True
     actual={p.relative_to(root).as_posix() for p in _package_files(root)}
     required=["SKILL.md","USER_GUIDE.md"]+["scripts/"+x for x in REQUIRED_SCRIPTS]
-    if actual!=set(expected) or any(not (root/x).is_file() for x in required):
-        raise ValueError("Evolution source inventory or required files are invalid")
+    missing_required=[x for x in required if not (root/x).is_file()]
+    missing_from_manifest=sorted(actual-set(expected))
+    missing_from_disk=sorted(set(expected)-actual)
+    if actual!=set(expected) or missing_required:
+        raise ValueError(
+            "Evolution source inventory or required files are invalid: "
+            f"missing_required={missing_required}; unlisted_files={missing_from_manifest}; "
+            f"missing_files={missing_from_disk}"
+        )
     return root,manifest
 
 def install_package(source,skills_root):
