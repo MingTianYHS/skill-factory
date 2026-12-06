@@ -18,6 +18,11 @@ class FlywheelIntakeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity is missing"):
             intake.build_observation("结果不符合预期")
 
+    def test_explicit_identity_must_match_skill_frontmatter(self):
+        with patch.object(intake, "inspect_skill", return_value={"skill_id": "actual-skill"}):
+            with self.assertRaisesRegex(ValueError, "conflicts"):
+                intake.build_observation("report", skill_id="other-skill", skill_path=".")
+
     def test_optional_version_and_run_remain_null(self):
         rec = intake.build_observation("普通反馈", skill_id="example")
         self.assertIsNone(rec["version_id"])
