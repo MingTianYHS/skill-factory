@@ -112,6 +112,7 @@ def require_tracked_skill_files(repository, content):
         raise ValueError("Skill candidate contains no files")
     run_git(repository, ["ls-files", "--error-unmatch", "--", *paths])
 
+
 def load_candidate(proposal_id):
     folder = candidate_dir(proposal_id)
     path = folder / "candidate.json"
@@ -123,18 +124,14 @@ def load_candidate(proposal_id):
         raise ValueError("Recorded repository root is no longer a Git repository root")
     relative = record.get("target_relative_path")
     if relative == ".":
-        expected_content = repository
+        repository_content = repository
     else:
         relative_path = PurePosixPath(relative) if isinstance(relative, str) else PurePosixPath("/")
         if relative_path.is_absolute() or "\\" in relative or ":" in relative or not relative_path.parts or any(part in {"..", ".", ".git"} for part in relative_path.parts):
             raise ValueError("Candidate target path is not a safe repository-relative path")
-        expected_content = repository.joinpath(*relative_path.parts)
-        if not is_within(expected_content, repository):
+        repository_content = repository.joinpath(*relative_path.parts)
+        if not is_within(repository_content, repository):
             raise ValueError("Candidate target path escapes its repository")
-    if Path(record["candidate_content"]).resolve() != expected_content.resolve():
-        raise ValueError("Candidate content path does not match its recorded Skill scope")
-    if has_symlink_component(expected_content) or not expected_content.is_dir():
-        raise ValueError("Candidate content path is missing or unsafe")
     mode = record.get("editing_mode", "worktree")
     if mode == "worktree":
         worktree = Path(record["candidate_worktree"])
@@ -143,19 +140,21 @@ def load_candidate(proposal_id):
             raise ValueError("Candidate Worktree is outside the managed temporary root or is unsafe")
         if discover_repo(worktree).common_git_dir != discover_repo(repository).common_git_dir:
             raise ValueError("Candidate Worktree no longer belongs to the recorded source repository")
-        expected_worktree_content = worktree if relative == "." else worktree.joinpath(*PurePosixPath(relative).parts)
-        if Path(record["candidate_content"]).resolve() != expected_worktree_content.resolve():
-            raise ValueError("Candidate content path does not match its recorded Worktree scope")
+        expected_content = worktree if relative == "." else worktree.joinpath(*PurePosixPath(relative).parts)
     elif mode == "in_place":
         if record.get("candidate_worktree") is not None:
             raise ValueError("In-place candidate must not masquerade as a separate Worktree")
         status = get_status(repository)
         if status.branch != record.get("candidate_branch"):
             raise ValueError("Switch to the recorded in-place candidate branch before inspecting or editing it")
+        expected_content = repository_content
     else:
         raise ValueError("Candidate has an unsupported editing mode")
+    if Path(record["candidate_content"]).resolve() != expected_content.resolve():
+        raise ValueError("Candidate content path does not match its recorded Skill scope")
+    if has_symlink_component(expected_content) or not expected_content.is_dir():
+        raise ValueError("Candidate content path is missing or unsafe")
     return folder, record, path
-
 def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, accepted_by,
                       editing_mode="worktree", acknowledge_live_checkout=False):
     if source_scope not in {"user", "project"}:
