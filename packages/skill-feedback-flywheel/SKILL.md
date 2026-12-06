@@ -13,6 +13,7 @@ You do not create a new Skill from scratch. You can onboard Skills created by Cr
 
 Load only the workflow needed:
 - Observation and feedback intake: `workflows/observe.md`
+- Deterministic evidence gate: `workflows/triage.md`
 - Root-cause diagnosis: `workflows/diagnose.md`
 - Bounded improvement: `workflows/improve.md`
 - Read-only audit: `workflows/audit.md`
@@ -57,6 +58,10 @@ python scripts/flywheel_intake.py --report "结果遗漏了最后的检查" --sk
 ```
 
 Use `--expected`, `--actual`, `--evidence-ref`, `--version-id`, and `--run-id` when known. Alternatively, provide `--skill-path` for bounded read-only frontmatter/Git inspection or pipe a report through stdin. Unknown identity is not guessed; unknown version/run values remain null. The CLI uses limited keyword classification, conservative redaction, and Flywheel-specific JSONL storage. It does not read DSH runtime logs, invoke an LLM, diagnose root cause, modify Skill source, or authorize proposals/releases. Redaction is not comprehensive DLP; submit only short, already-redacted summaries.
+
+## Evidence triage
+
+After intake, run `python scripts/flywheel_triage.py --skill-id <skill-id>`. This validates the observation contract and assigns one of three outcomes: `invalid_observation`, `request_more_evidence`, or `ready_for_diagnosis`. The last outcome permits read-only diagnosis only. Evidence references are not fetched or verified, and triage never authorizes a proposal, source edit, or release. See `workflows/triage.md`.
 
 ## Current packaging status
 
