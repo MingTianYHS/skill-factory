@@ -15,6 +15,7 @@ Load only the workflow needed:
 - Observation and feedback intake: `workflows/observe.md`
 - Deterministic evidence gate: `workflows/triage.md`
 - Root-cause diagnosis: `workflows/diagnose.md`
+- Bounded proposal drafting: `workflows/proposal.md`
 - Bounded improvement: `workflows/improve.md`
 - Read-only audit: `workflows/audit.md`
 - Candidate and regression evaluation: `workflows/regression.md`
@@ -62,6 +63,10 @@ Use `--expected`, `--actual`, `--evidence-ref`, `--version-id`, and `--run-id` w
 ## Evidence triage
 
 After intake, run `python scripts/flywheel_triage.py --skill-id <skill-id>`. This validates the observation contract and assigns one of three outcomes: `invalid_observation`, `request_more_evidence`, or `ready_for_diagnosis`. The last outcome permits read-only diagnosis only. Evidence references are not fetched or verified, and triage never authorizes a proposal, source edit, or release. See `workflows/triage.md`.
+
+## Diagnosis and proposal gates
+
+Run `python scripts/flywheel_diagnose.py` only after a `ready_for_diagnosis` triage result and human evidence review. Run `python scripts/flywheel_proposal.py` only for a diagnosis explicitly marked proposal-eligible. Proposal records remain drafts with no approval. See `workflows/diagnose.md` and `workflows/proposal.md`.
 
 ## Current packaging status
 
