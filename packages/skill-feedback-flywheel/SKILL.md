@@ -34,6 +34,10 @@ If a requested change materially changes the Skill's purpose, recommend creating
 10. Do not store secrets, credentials, full private conversations, or unnecessary runtime payloads.
 11. Do not claim improvement without evidence from acceptance criteria and subsequent outcome observations.
 
+## Evidence availability
+
+The current repository has no verified passive DSH runtime telemetry integration. Use user-reported feedback and user-supplied run evidence as the primary real-world signals; inspect Git/release state only on demand when access exists; treat test/evaluation output as evidence only for the cases actually exercised; and record human review separately. Do not infer satisfaction from tool success or claim automatic runtime capture. Normalize redacted observations with `schemas/flywheel-observation.schema.json`.
+
 ## Lifecycle
 
 `available outcomes → redacted observations → root-cause triage → evidence-backed proposal → baseline verification → isolated candidate → targeted change → regression evaluation → human approval → approved release → outcome observation → next cycle`
