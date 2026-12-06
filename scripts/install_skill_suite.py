@@ -7,6 +7,9 @@ import shutil
 import sys
 from pathlib import Path
 
+# Dynamic package-verifier imports must not mutate the verified package with __pycache__ files.
+sys.dont_write_bytecode = True
+
 
 def digest(path):
     h = hashlib.sha256()
@@ -100,7 +103,9 @@ def install_suite(source, skills_root):
     try:
         for source_package, destination in zip((creator, evolution), destinations):
             created.append(destination)
-            shutil.copytree(source_package, destination)
+            shutil.copytree(source_package, destination, ignore=shutil.ignore_patterns(
+                "__pycache__", "*.pyc", "*.pyo", "workspace", "logs", "cache", "tmp", "temp"
+            ))
         module.verify_package(destinations[0])
         verify_evolution(destinations[1])
     except Exception:
