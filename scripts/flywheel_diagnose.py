@@ -15,7 +15,7 @@ CONFIDENCE = {"low", "medium", "high"}
 
 
 def load_jsonl(path):
-    if not path.is_file() or path.is_symlink():
+    if has_symlink_component(path) or not path.is_file() or path.is_symlink():
         raise ValueError(f"Required Flywheel record file not found or unsafe: {path}")
     rows = []
     with path.open("r", encoding="utf-8") as handle:
