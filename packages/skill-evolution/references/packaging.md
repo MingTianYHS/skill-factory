@@ -46,3 +46,15 @@ After installation, refresh/reopen DSH and confirm `skill-feedback-evolution` is
 - `scripts/evolution_candidate.py`
 
 The package includes `USER_GUIDE.md` with the end-to-end operating procedure. It does not include a passive DSH telemetry connector or claim automatic runtime observation.
+
+## Legacy workspace migration
+
+The package includes `scripts/migrate_evolution_workspace.py` to copy records from an older installation's `workspace/flywheel/` directory into a new `workspace/evolution/` directory.
+
+Run a dry-run first:
+
+```bash
+python scripts/migrate_evolution_workspace.py --source "<old-workspace>/flywheel" --destination "<new-workspace>/evolution"
+```
+
+Review the listed files, sizes, and SHA-256 hashes. Then repeat with `--apply`. Migration is copy-only: it preserves JSONL bytes, IDs, timestamps, and evidence references; it does not delete or rewrite the source, merge into an existing destination, or overwrite data. Back up sensitive workspace records before proceeding.
