@@ -51,6 +51,11 @@ class FlywheelCandidateTests(unittest.TestCase):
                     source_scope="user", accepted_by="test-reviewer"
                 )
                 self.assertTrue(Path(record["candidate_content"], "SKILL.md").is_file())
+                _, loaded, _ = candidate.load_candidate(proposal_id)
+                self.assertEqual(loaded["editing_mode"], "worktree")
+                self.assertEqual(Path(loaded["candidate_content"]).resolve(), Path(record["candidate_worktree"]).resolve())
+                inspected = candidate.inspect_candidate(proposal_id)
+                self.assertEqual(inspected["editing_mode"], "worktree")
                 self.assertEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), baseline)
                 saved = json.loads((proposals / (proposal_id + ".json")).read_text(encoding="utf-8"))
                 self.assertEqual(saved["status"], "candidate_created")
