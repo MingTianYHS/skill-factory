@@ -119,7 +119,10 @@ def inspect_skill(skill_path, repo_root):
     if has_symlink_component(raw):
         raise ValueError("Skill path or one of its ancestors is a symlink")
     path = raw.resolve(strict=True)
-    root = Path(repo_root).resolve(strict=True)
+    raw_root = Path(repo_root).expanduser()
+    if has_symlink_component(raw_root):
+        raise ValueError("Allowed Skill root or an ancestor is a symlink")
+    root = raw_root.resolve(strict=True)
     if not is_within(path, root) or not path.is_dir():
         raise ValueError("Skill path must be an existing directory inside the repository root")
     skill_file = path / "SKILL.md"
@@ -212,6 +215,7 @@ def main(argv=None):
     parser.add_argument("--report", help="Short natural-language report; omit to read stdin")
     parser.add_argument("--skill-id")
     parser.add_argument("--skill-path")
+    parser.add_argument("--allowed-root", help="Explicit root that contains the supplied Skill path; defaults to this Factory/package root")
     parser.add_argument("--expected")
     parser.add_argument("--actual")
     parser.add_argument("--evidence-ref", action="append", default=[])
@@ -228,6 +232,7 @@ def main(argv=None):
             report or "", skill_id=args.skill_id, skill_path=args.skill_path,
             expected=args.expected, actual=args.actual, evidence_refs=args.evidence_ref,
             observed_at=args.observed_at, version_id=args.version_id, run_id=args.run_id,
+            repo_root=Path(args.allowed_root).expanduser().resolve(strict=True) if args.allowed_root else ROOT,
         )
         output_root = Path(args.output_root).expanduser()
         if has_symlink_component(output_root):
