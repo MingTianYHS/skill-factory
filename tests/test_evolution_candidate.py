@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 import evolution_candidate as candidate
-from git_ops import run_git
+from git_ops import GitError, run_git
 
 
 class FlywheelCandidateTests(unittest.TestCase):
@@ -128,6 +128,13 @@ class FlywheelCandidateTests(unittest.TestCase):
             root = Path(tmp)
             repo, workspace, proposal_path, proposal_id, baseline, base_branch = self._create_in_place_fixture(root)
             baseline_tree_hash = candidate.sha256_tree(repo)
+            managed_dir = workspace / "managed" / "demo"
+            managed_dir.mkdir(parents=True)
+            manifest_path = managed_dir / "manifest.json"
+            manifest_path.write_text(json.dumps({
+                "skill_id": "demo", "current_version_id": "baseline",
+                "content_hash": baseline_tree_hash, "current_version_hash": baseline_tree_hash
+            }), encoding="utf-8")
             old_workspace = candidate.WORKSPACE
             candidate.WORKSPACE = workspace
             try:
@@ -163,6 +170,9 @@ class FlywheelCandidateTests(unittest.TestCase):
                 self.assertEqual(run_git(repo, ["branch", "--show-current"]).stdout.strip(), base_branch)
                 self.assertEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), approved_commit)
                 self.assertEqual(candidate.sha256_tree(repo), candidate_hash)
+                released_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                self.assertNotEqual(released_manifest["current_version_id"], "baseline")
+                self.assertEqual(released_manifest["content_hash"], candidate_hash)
 
                 rollback = candidate.rollback_release(release["release_id"])
                 self.assertEqual(rollback["status"], "rolled_back")
@@ -170,6 +180,29 @@ class FlywheelCandidateTests(unittest.TestCase):
                 # Git revert creates a new commit; verify the Skill tree, not the HEAD SHA.
                 self.assertNotEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), baseline)
                 self.assertEqual(candidate.sha256_tree(repo), baseline_tree_hash)
+                restored_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                self.assertEqual(restored_manifest["current_version_id"], "baseline")
+                self.assertEqual(restored_manifest["content_hash"], baseline_tree_hash)
+            finally:
+                candidate.WORKSPACE = old_workspace
+
+
+    def test_in_place_preparation_refuses_uncommitted_source_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo, workspace, proposal_path, proposal_id, baseline, base_branch = self._create_in_place_fixture(root)
+            (repo / "SKILL.md").write_text("---\nname: Demo\n---\n# Uncommitted change\n", encoding="utf-8")
+            old_workspace = candidate.WORKSPACE
+            candidate.WORKSPACE = workspace
+            try:
+                with self.assertRaisesRegex(GitError, "Working tree has changes"):
+                    candidate.prepare_candidate(
+                        proposal_id=proposal_id, repository=repo, skill_path=".",
+                        source_scope="user", accepted_by="test-reviewer",
+                        editing_mode="in_place", acknowledge_live_checkout=True
+                    )
+                self.assertEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), baseline)
+                self.assertEqual(run_git(repo, ["branch", "--show-current"]).stdout.strip(), base_branch)
             finally:
                 candidate.WORKSPACE = old_workspace
 
