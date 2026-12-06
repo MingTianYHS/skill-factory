@@ -2,6 +2,10 @@
 
 ## 2.1.0 — Git-Native lifecycle (in development)
 
+- Added independent Skill Creator and Skill Feedback Flywheel package specifications with a finite creation-to-handoff boundary and ongoing evidence-driven evolution loop.
+- Added a minimal Skill Handoff JSON Schema; automatic telemetry, standalone packaging, and full lifecycle extraction remain unimplemented.
+- Kept Factory self-maintenance separate and converted the legacy feedback-maintain workflow into a compatibility router.
+
 - Added shared Git operations with bounded commands, repository/Worktree discovery, explicit staging, fast-forward promotion, and revert support.
 - Added Git-native Skill release and rollback for standalone user Skill repositories and project-parent-managed Skills.
 - Added Factory Git Worktree candidate, validation, approval, promotion, and revert lifecycle.
