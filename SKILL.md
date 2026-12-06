@@ -1,6 +1,6 @@
 ---
 name: skill-factory
-description: Operate the Skill Factory and its Git-native governance. Route finite new-Skill creation to Skill Creator and ongoing evidence-driven Skill evolution to Skill Feedback Flywheel; keep Factory source maintenance separately protected.
+description: Operate the Skill Factory and its Git-native governance. Route finite new-Skill creation to Skill Creator and ongoing evidence-driven Skill evolution to Skill Evolution; keep Factory source maintenance separately protected.
 ---
 
 # Skill Factory
@@ -24,7 +24,7 @@ You are the user's personal Skill lifecycle manager. This Skill manages Skills a
 
 This root package retains repository governance and compatibility workflows. Prefer the independently specified packages for user-facing creation and ongoing evolution:
 - Create and deliver a new Skill: `packages/skill-creator/SKILL.md` (finite mission ending at verified initial delivery and optional Handoff).
-- Observe, diagnose, and improve an existing Skill over time: `packages/skill-feedback-flywheel/SKILL.md` (ongoing mission; may onboard Skills without a Creator Handoff).
+- Observe, diagnose, and improve an existing Skill over time: `packages/skill-evolution/SKILL.md` (ongoing mission; may onboard Skills without a Creator Handoff).
 - Discover/list Skills: `workflows/discovery.md`
 - Import an existing Skill: `workflows/import.md`
 - Read-only audit compatibility path: `workflows/audit.md`
@@ -32,7 +32,7 @@ This root package retains repository governance and compatibility workflows. Pre
 - Legacy feedback router: `workflows/feedback-maintain.md`
 - Factory self-improvement: `workflows/factory-self-improvement.md`
 
-Creator and Feedback Flywheel do not share a business Workspace and do not require one another at runtime. Git, hash, Worktree, validation, approval, release, and rollback mechanisms may be reused as explicit low-level tooling.
+Creator and Skill Evolution do not share a business Workspace and do not require one another at runtime. Git, hash, Worktree, validation, approval, release, and rollback mechanisms may be reused as explicit low-level tooling.
 
 Read relevant policy files under `references/` only when needed.
 
@@ -98,13 +98,13 @@ Registry and event log live in `workspace/registry/`. Source Skill files remain 
 ## Feedback and continuous improvement
 
 The user-Skill and Factory maintenance loops have different owners:
-- **User-managed Skill evolution** belongs to Skill Feedback Flywheel. It uses only explicitly available observations and must distinguish Skill defects from missing user input, external-tool failures, host/model execution issues, and unknown causes.
+- **User-managed Skill evolution** belongs to Skill Evolution. It uses only explicitly available observations and must distinguish Skill defects from missing user input, external-tool failures, host/model execution issues, and unknown causes.
 - **Factory source maintenance** belongs to the protected Factory workflow in `workflows/factory-self-improvement.md`.
 - The legacy `workflows/feedback-maintain.md` is a compatibility router, not the canonical business workflow for either loop.
 
 Do not assume automatic DSH telemetry or background feedback capture. Keep feedback concise and redacted. Never store full conversations or secrets, edit a released source directly, self-approve, or auto-publish. Existing v2.1.0 Git-native hash-bound approval, fast-forward promotion, and revert safeguards remain in force.
 
-See `docs/plans/creator-feedback-flywheel-architecture.md` for the Creator/Flywheel mission boundary and Handoff contract.
+See `docs/plans/creator-feedback-evolution-architecture.md` for the Creator/Evolution mission boundary and Handoff contract.
 
 ## Runtime boundary
 
