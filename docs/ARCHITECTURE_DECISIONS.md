@@ -58,7 +58,7 @@ See `docs/plans/creator-feedback-evolution-architecture.md` for the responsibili
 
 ## ADR-007 — Git-native Skill Evolution with guarded direct edits
 
-**Status:** Accepted; implementation is the next Evolution work phase.
+**Status:** Accepted. The same-repository Git Worktree path is implemented in the existing Evolution candidate CLI and clarified in this branch. An optional in-place branch mode remains future work.
 
 **Decision:** For a Skill stored in a Git repository, Evolution edits the Skill's actual tracked files on a Git branch. The default is a Git Worktree created from the verified baseline; an explicitly authorized in-place branch workflow may be used when the worktree is clean and no active Agent is expected to read the changing files. A Worktree is another working directory of the same Git repository, not a second repository or a long-lived duplicate Skill.
 
