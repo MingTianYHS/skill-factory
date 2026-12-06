@@ -16,6 +16,7 @@ Load only the reference needed:
 - Architecture and decomposition: `references/architecture-decision.md`
 - Candidate validation and review: `references/validate-and-review.md`
 - Initial delivery handoff: `references/handoff.md`
+- Standalone packaging and installation: `references/packaging.md`
 
 If the user asks to diagnose or improve an existing Skill, route that ongoing maintenance task to Skill Evolution. An existing Skill used only as a reference for a new, distinct package remains read-only input.
 
