@@ -42,8 +42,15 @@ def verify_package(source):
         expected[Path(rel).as_posix()]=True
     actual={p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.name!="PACKAGE-MANIFEST.json"}
     required=["SKILL.md","references/skill-architecture-standard.md","schemas/skill-handoff.schema.json","scripts/install_skill_creator.py"]
-    if actual!=set(expected) or any(not (root/x).is_file() for x in required):
-        raise ValueError("Skill Creator source inventory or required files are invalid")
+    missing_from_manifest=sorted(actual-set(expected))
+    missing_from_disk=sorted(set(expected)-actual)
+    missing_required=[x for x in required if not (root/x).is_file()]
+    if missing_from_manifest or missing_from_disk or missing_required:
+        raise ValueError(
+            "Skill Creator package inventory mismatch: "
+            f"unlisted_files={missing_from_manifest}; missing_files={missing_from_disk}; "
+            f"missing_required={missing_required}; package_root={root}"
+        )
     return root,manifest
 
 def install_package(source,skills_root):
