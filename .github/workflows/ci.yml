@@ -63,3 +63,24 @@ jobs:
         run: python -c "import json; from pathlib import Path; [json.loads(Path(p).read_text(encoding='utf-8')) for p in ['schemas/flywheel-diagnosis.schema.json', 'schemas/flywheel-proposal.schema.json', 'schemas/flywheel-candidate.schema.json']]"
       - name: Parse Flywheel triage schema
         run: python -c "import json; from pathlib import Path; json.loads(Path('schemas/flywheel-triage.schema.json').read_text(encoding='utf-8'))"
+
+  package:
+    name: Build standalone Feedback Flywheel package
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build package directory and ZIP
+        run: python scripts/package_feedback_flywheel.py
+      - name: Upload installable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: skill-feedback-flywheel-${{ github.sha }}
+          path: dist/skill-feedback-flywheel.zip
+          if-no-files-found: error
+          retention-days: 14
