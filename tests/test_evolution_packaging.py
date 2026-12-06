@@ -40,6 +40,16 @@ class EvolutionPackagingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "already exists"):
                 installer.install_package(local_source, direct_root)
 
+            (local_source / "credentials").mkdir()
+            (local_source / "credentials" / "api-token.json").write_text("secret", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Credential-like"):
+                installer.verify_package(local_source)
+            with self.assertRaisesRegex(ValueError, "Credential-like"):
+                builder.build_package(
+                    root, root / "dist" / "rejected-evolution",
+                    root / "dist" / "rejected-evolution.zip"
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
