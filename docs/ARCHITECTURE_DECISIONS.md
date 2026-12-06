@@ -32,7 +32,7 @@
 
 ## ADR-006 — Creator hands off to an independent Skill Evolution
 
-**Status:** Accepted; package specifications are staged on the v2.1.0 development branch.
+**Status:** Accepted; Creator and Evolution standalone packages, the combined Suite distribution, and explicit workspace migration are implemented on the v2.1.0 development branch. Windows + DSH acceptance remains outstanding.
 
 **Decision:** Separate the one-time creation mission from the ongoing evolution mission:
 - **Skill Creator** discovers a reusable need, decides whether a Skill is warranted, designs and builds a new Skill, validates it, obtains approval, publishes its initial version, and issues a compact Skill Handoff. Its mission ends at verified delivery.
