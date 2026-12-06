@@ -5,7 +5,7 @@ This guide describes the current executable prototype from a user report through
 ## 0. Prerequisites and source ownership
 
 - Python 3.10+ and Git are available.
-- Run commands from the Skill Factory repository root.
+- Run commands from the Skill Evolution directory (the directory containing this guide and `SKILL.md`). In a repository checkout, this is `skills/skill-evolution/`; after direct installation, it is the installed `skill-evolution/` directory.
 - The target Skill repository is accessible and the intended source path is known.
 - The source repository is clean before candidate preparation.
 - You have authority to inspect the evidence and change the target Skill.
