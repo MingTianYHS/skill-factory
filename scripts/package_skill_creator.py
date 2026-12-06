@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Build a self-contained, independently installable Skill Creator package."""
-import argparse
-import hashlib
-import json
-import shutil
-import zipfile
+"""Build an optional ZIP from the canonical, self-contained Skill Creator source."""
+import argparse, hashlib, json, shutil, zipfile
 from pathlib import Path
-
 from common import has_symlink_component
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE_ID = "skill-creator"
-
+REQUIRED_FILES = ("SKILL.md", "references/architecture-decision.md", "references/create.md",
+                  "references/skill-architecture-standard.md", "schemas/skill-handoff.schema.json",
+                  "scripts/install_skill_creator.py")
 
 def digest(path):
     h = hashlib.sha256()
@@ -20,39 +17,33 @@ def digest(path):
             h.update(chunk)
     return h.hexdigest()
 
-
 def build_package(repo_root, output_dir, archive_path=None):
     root = Path(repo_root).resolve(strict=True)
-    source = root / "packages" / PACKAGE_ID
-    if not (source / "SKILL.md").is_file():
-        raise ValueError("Skill Creator source package is missing SKILL.md")
+    source = root / "skills" / PACKAGE_ID
+    if not source.is_dir() or source.is_symlink():
+        raise ValueError("Canonical Skill Creator source directory is missing or unsafe")
+    missing = [name for name in REQUIRED_FILES if not (source / name).is_file()]
+    if missing:
+        raise ValueError("Canonical Creator Skill is not self-contained; missing: " + ", ".join(missing))
+    if (source / "PACKAGE-MANIFEST.json").exists():
+        raise ValueError("Canonical source must not contain a generated package manifest")
     output = Path(output_dir).expanduser().absolute()
     archive = Path(archive_path).expanduser().absolute() if archive_path else output.with_suffix(".zip")
     if output.exists() or archive.exists():
         raise ValueError("Output directory or archive already exists; refusing to overwrite")
     if output == source or source in output.parents or output in source.parents:
-        raise ValueError("Output must not overlap the source Skill package directory")
+        raise ValueError("Output must not overlap the canonical Skill source directory")
     if archive == output or output in archive.parents or has_symlink_component(output) or has_symlink_component(archive):
         raise ValueError("Archive/output path is overlapping or contains a symlink")
     for item in source.rglob("*"):
         if item.is_symlink():
-            raise ValueError("Source package contains a symlink: " + str(item))
+            raise ValueError("Source Skill contains a symlink: " + str(item))
     output.parent.mkdir(parents=True, exist_ok=True)
     staging = output.with_name(output.name + ".staging")
     if staging.exists():
         raise ValueError("Staging path already exists")
     try:
         shutil.copytree(source, staging)
-        schemas = staging / "schemas"
-        schemas.mkdir(exist_ok=True)
-        schema = root / "schemas" / "skill-handoff.schema.json"
-        installer = root / "scripts" / "install_skill_creator.py"
-        if not schema.is_file() or schema.is_symlink() or not installer.is_file() or installer.is_symlink():
-            raise ValueError("Creator Handoff schema or standalone installer is missing/unsafe")
-        shutil.copy2(schema, schemas / schema.name)
-        scripts = staging / "scripts"
-        scripts.mkdir(exist_ok=True)
-        shutil.copy2(installer, scripts / installer.name)
         files = [{"path": p.relative_to(staging).as_posix(), "sha256": digest(p)}
                  for p in sorted(staging.rglob("*")) if p.is_file()]
         manifest = {"schema_version": "1.0", "package_id": PACKAGE_ID,
@@ -77,7 +68,6 @@ def build_package(repo_root, output_dir, archive_path=None):
             shutil.rmtree(output, ignore_errors=True)
         raise
 
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", default=str(ROOT / "dist" / PACKAGE_ID))
@@ -87,7 +77,6 @@ def main(argv=None):
         print(json.dumps(build_package(ROOT, args.output_dir, args.archive), indent=2))
     except (ValueError, OSError, zipfile.BadZipFile) as exc:
         parser.error(str(exc))
-
 
 if __name__ == "__main__":
     main()

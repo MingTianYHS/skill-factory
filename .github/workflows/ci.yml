@@ -40,17 +40,17 @@ jobs:
         run: python scripts/validate_references.py --skill .
 
       - name: Validate Skill Creator metadata
-        run: python scripts/validate_skill.py --skill packages/skill-creator
+        run: python scripts/validate_skill.py --skill skills/skill-creator
       - name: Validate Skill Creator structure
-        run: python scripts/validate_structure.py --skill packages/skill-creator --distributable
+        run: python scripts/validate_structure.py --skill skills/skill-creator --distributable
       - name: Validate Skill Creator references
-        run: python scripts/validate_references.py --skill packages/skill-creator
+        run: python scripts/validate_references.py --skill skills/skill-creator
       - name: Validate Skill Evolution metadata
-        run: python scripts/validate_skill.py --skill packages/skill-evolution
+        run: python scripts/validate_skill.py --skill skills/skill-evolution
       - name: Validate Skill Evolution structure
-        run: python scripts/validate_structure.py --skill packages/skill-evolution --distributable
+        run: python scripts/validate_structure.py --skill skills/skill-evolution --distributable
       - name: Validate Skill Evolution references
-        run: python scripts/validate_references.py --skill packages/skill-evolution
+        run: python scripts/validate_references.py --skill skills/skill-evolution
       - name: Parse Skill Handoff schema
         run: python -c "import json; from pathlib import Path; json.loads(Path('schemas/skill-handoff.schema.json').read_text(encoding='utf-8'))"
       - name: Parse Evolution observation schema

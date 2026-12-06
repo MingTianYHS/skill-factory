@@ -1,89 +1,79 @@
 #!/usr/bin/env python3
-"""Verify and install a self-contained Skill Evolution package without overwriting."""
-import argparse
-import hashlib
-import json
-import shutil
+"""Verify and install Skill Evolution directly from source or a generated ZIP package."""
+import argparse, hashlib, json, shutil
 from pathlib import Path
-
 from common import has_symlink_component
 
+REQUIRED_SCRIPTS=("evolution_intake.py","evolution_triage.py","evolution_diagnose.py","evolution_proposal.py",
+"evolution_candidate.py","install_skill_evolution.py","migrate_evolution_workspace.py","common.py","git_ops.py",
+"git_release.py","validate_skill.py","validate_structure.py","validate_references.py")
 
 def digest(path):
-    h = hashlib.sha256()
-    with Path(path).open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            h.update(chunk)
+    h=hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""): h.update(chunk)
     return h.hexdigest()
 
+def _source_manifest(root):
+    files=[]
+    for p in sorted(root.rglob("*")):
+        if p.is_symlink(): raise ValueError("Skill source contains a symlink: "+str(p))
+        if p.is_file() and p.name!="PACKAGE-MANIFEST.json":
+            files.append({"path":p.relative_to(root).as_posix(),"sha256":digest(p)})
+    return {"schema_version":"1.0","package_id":"skill-evolution","package_version":"source-tree","entrypoint":"SKILL.md","files":files}
 
 def verify_package(source):
-    raw_root = Path(source).expanduser()
-    if has_symlink_component(raw_root):
-        raise ValueError("Package source path contains a symlink")
-    root = raw_root.resolve(strict=True)
-    if not root.is_dir():
-        raise ValueError("Package source is missing or contains a symlink")
-    manifest_path = root / "PACKAGE-MANIFEST.json"
-    if manifest_path.is_symlink() or not manifest_path.is_file():
-        raise ValueError("Package manifest is missing or unsafe")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("schema_version") != "1.0" or manifest.get("package_id") != "skill-evolution":
+    raw=Path(source).expanduser()
+    if has_symlink_component(raw): raise ValueError("Package source path contains a symlink")
+    root=raw.resolve(strict=True)
+    if not root.is_dir(): raise ValueError("Package source is missing or unsafe")
+    for p in root.rglob("*"):
+        if p.is_symlink(): raise ValueError("Package contains a symlink: "+str(p))
+    mp=root/"PACKAGE-MANIFEST.json"
+    if mp.exists():
+        if mp.is_symlink() or not mp.is_file(): raise ValueError("Package manifest is unsafe")
+        manifest=json.loads(mp.read_text(encoding="utf-8"))
+    else: manifest=_source_manifest(root)
+    if manifest.get("schema_version")!="1.0" or manifest.get("package_id")!="skill-evolution":
         raise ValueError("Unsupported package manifest")
-    for entry in root.rglob("*"):
-        if entry.is_symlink():
-            raise ValueError(f"Package contains a symlink: {entry}")
-    expected = {}
-    for item in manifest.get("files", []):
-        rel = item.get("path")
-        if not isinstance(rel, str) or not rel or "\\" in rel or ":" in rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
-            raise ValueError("Invalid package manifest path")
-        path = root / rel
-        if has_symlink_component(path) or not path.is_file() or digest(path) != item.get("sha256"):
-            raise ValueError(f"Package file missing, unsafe, or hash-mismatched: {rel}")
-        expected[Path(rel).as_posix()] = True
-    actual = {
-        path.relative_to(root).as_posix()
-        for path in root.rglob("*") if path.is_file() and path.name != "PACKAGE-MANIFEST.json"
-    }
-    if actual != set(expected):
-        raise ValueError("Package file inventory differs from its manifest")
-    if not (root / "SKILL.md").is_file() or not (root / "scripts" / "evolution_intake.py").is_file():
-        raise ValueError("Package is missing its Skill entrypoint or Feedback Intake CLI")
-    return root, manifest
+    expected={}
+    for item in manifest.get("files",[]):
+        rel=item.get("path")
+        if not isinstance(rel,str) or not rel or "\\" in rel or ":" in rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
+            raise ValueError("Invalid manifest path")
+        p=root/rel
+        if has_symlink_component(p) or not p.is_file() or digest(p)!=item.get("sha256"):
+            raise ValueError("Package file missing, unsafe, or hash-mismatched: "+rel)
+        expected[Path(rel).as_posix()]=True
+    actual={p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.name!="PACKAGE-MANIFEST.json"}
+    required=["SKILL.md","USER_GUIDE.md"]+["scripts/"+x for x in REQUIRED_SCRIPTS]
+    if actual!=set(expected) or any(not (root/x).is_file() for x in required):
+        raise ValueError("Evolution source inventory or required files are invalid")
+    return root,manifest
 
-
-def install_package(source, skills_root):
-    package, manifest = verify_package(source)
-    target_root = Path(skills_root).expanduser().absolute()
-    if has_symlink_component(target_root):
-        raise ValueError("Install root or an ancestor is a symlink")
-    destination = target_root / manifest["package_id"]
-    if has_symlink_component(destination) or destination.exists():
-        raise ValueError(f"Destination already exists or is unsafe; refusing to overwrite: {destination}")
-    target_root.mkdir(parents=True, exist_ok=True)
+def install_package(source,skills_root):
+    package,manifest=verify_package(source)
+    root=Path(skills_root).expanduser().absolute()
+    if has_symlink_component(root): raise ValueError("Install root or an ancestor is a symlink")
+    dest=root/"skill-evolution"
+    if has_symlink_component(dest) or dest.exists(): raise ValueError("Destination already exists or is unsafe; refusing to overwrite: "+str(dest))
+    root.mkdir(parents=True,exist_ok=True)
     try:
-        shutil.copytree(package, destination)
-        verify_package(destination)
+        shutil.copytree(package,dest)
+        if not (dest/"PACKAGE-MANIFEST.json").exists():
+            (dest/"PACKAGE-MANIFEST.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        verify_package(dest)
     except Exception:
-        shutil.rmtree(destination, ignore_errors=True)
-        raise
-    return {"installed": str(destination), "package_id": manifest["package_id"],
-            "package_version": manifest.get("package_version"),
-            "next_step": "Refresh/reopen DSH and verify skill-evolution is visible."}
-
+        shutil.rmtree(dest,ignore_errors=True); raise
+    return {"installed":str(dest),"package_id":"skill-evolution","package_version":manifest.get("package_version"),
+            "next_step":"Refresh/reopen DSH and verify skill-evolution is visible."}
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", required=True, help="Extracted package directory")
-    parser.add_argument("--skills-root", default=str(Path.home() / ".agents" / "skills"))
-    args = parser.parse_args(argv)
-    try:
-        result = install_package(args.source, args.skills_root)
-    except (ValueError, OSError, json.JSONDecodeError) as exc:
-        parser.error(str(exc))
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source",required=True,help="Canonical Skill source or extracted package directory")
+    parser.add_argument("--skills-root",default=str(Path.home()/".agents"/"skills"))
+    args=parser.parse_args(argv)
+    try: print(json.dumps(install_package(args.source,args.skills_root),ensure_ascii=False,indent=2))
+    except (ValueError,OSError,json.JSONDecodeError) as exc: parser.error(str(exc))
 
-
-if __name__ == "__main__":
-    main()
+if __name__=="__main__": main()
