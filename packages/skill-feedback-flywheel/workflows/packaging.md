@@ -33,7 +33,7 @@ On Windows PowerShell, for example:
 python scripts/install_feedback_flywheel.py --source ".\skill-feedback-flywheel" --skills-root "$env:USERPROFILE\.agents\skills"
 ```
 
-The installer verifies the package manifest and every file hash, refuses symlinked paths, and never overwrites an existing installation. To upgrade, preserve the old installation separately, review/backup its Flywheel workspace, then use an explicit controlled replacement process; the current installer intentionally does not perform in-place upgrades.
+The package ZIP includes its own installer. From the extracted package directory, run `python scripts/install_feedback_flywheel.py --source .` (or run the same installer from the Factory repository and point `--source` at the extracted package). The installer verifies the package manifest and every file hash, refuses symlinked paths, and never overwrites an existing installation. To upgrade, preserve the old installation separately, review/backup its Flywheel workspace, then use an explicit controlled replacement process; the current installer intentionally does not perform in-place upgrades.
 
 After installation, refresh/reopen DSH and confirm `skill-feedback-flywheel` is visible. Run the CLI commands from the installed package root. The package's local `workspace/flywheel/` holds its records; back it up as sensitive user data.
 
