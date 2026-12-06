@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add deterministic Evidence Triage with observation-contract checks, evidence completeness decisions, and a hard gate preventing triage from authorizing proposals.
+- Add a dedicated triage schema, CLI workflow, tests, and CI coverage.
+
 - Add a user-initiated, observation-only Feedback Intake CLI with bounded Skill path inspection, conservative redaction, optional context, and Flywheel-specific JSONL storage.
 - Add intake contract tests and document that heuristic classification is not root-cause diagnosis.
 
