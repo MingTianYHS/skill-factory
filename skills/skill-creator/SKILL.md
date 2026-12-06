@@ -53,7 +53,7 @@ A candidate is not an approval. Approval is not a successful release. Verify com
 
 ## Handoff boundary
 
-A Skill Handoff is compact, versioned metadata describing the delivered Skill's identity, initial baseline, purpose, expected behaviors, validation evidence, known limitations, and observation suggestions. It is not a permission grant, telemetry subscription, shared Workspace, or automatic invocation. See `schemas/skill-handoff.schema.json`.
+A Skill Handoff is compact, versioned metadata describing the delivered Skill's identity, initial baseline, purpose, expected behaviors, validation evidence, known limitations, and observation suggestions. It is not a permission grant, telemetry subscription, shared Workspace, or automatic invocation. Produce it only after verified delivery and validate it with `python scripts/validate_handoff.py --handoff <handoff.json>`, which consumes `schemas/skill-handoff.schema.json`.
 
 Creator's work is complete after verified delivery and handoff (if requested). A future maintainer independently verifies the live source and obtains authorization before any change.
 
