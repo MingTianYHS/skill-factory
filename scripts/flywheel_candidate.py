@@ -31,7 +31,7 @@ def candidate_dir(proposal_id):
 
 def load_proposal(proposal_id):
     path = proposal_file(proposal_id)
-    if not path.is_file() or path.is_symlink():
+    if has_symlink_component(path) or not path.is_file() or path.is_symlink():
         raise ValueError("Flywheel proposal not found or unsafe")
     return json.loads(path.read_text(encoding="utf-8")), path
 
@@ -62,9 +62,23 @@ def update_proposal(proposal, path, status, actor, note):
 def load_candidate(proposal_id):
     folder = candidate_dir(proposal_id)
     path = folder / "candidate.json"
-    if not path.is_file() or path.is_symlink():
+    if has_symlink_component(path) or not path.is_file() or path.is_symlink():
         raise ValueError("Flywheel candidate not found or unsafe")
-    return folder, json.loads(path.read_text(encoding="utf-8")), path
+    record = json.loads(path.read_text(encoding="utf-8"))
+    worktree = Path(record["candidate_worktree"])
+    temp_root = Path(tempfile.gettempdir()) / "skill-factory-flywheel-worktrees"
+    if has_symlink_component(worktree) or not is_within(worktree, temp_root) or not worktree.is_dir():
+        raise ValueError("Candidate Worktree is outside the managed temporary root or is unsafe")
+    repository = Path(record["repository_root"]).resolve(strict=True)
+    if discover_repo(worktree).common_git_dir != discover_repo(repository).common_git_dir:
+        raise ValueError("Candidate Worktree no longer belongs to the recorded source repository")
+    relative = record.get("target_relative_path")
+    expected_content = worktree if relative == "." else worktree.joinpath(*PurePosixPath(relative).parts)
+    if Path(record["candidate_content"]).resolve() != expected_content.resolve():
+        raise ValueError("Candidate content path does not match its recorded Worktree scope")
+    if has_symlink_component(expected_content) or not expected_content.is_dir():
+        raise ValueError("Candidate content path is missing or unsafe")
+    return folder, record, path
 
 
 def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, accepted_by):
@@ -102,11 +116,7 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
         raise ValueError("Skill source must be a real directory containing SKILL.md")
     if has_symlink_component(source / "SKILL.md"):
         raise ValueError("Skill SKILL.md path contains a symlink")
-    forbidden_runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv"}
-    for item in iter_skill_files(source):
-        relative_parts = item.relative_to(source).parts
-        if any(part in forbidden_runtime_dirs for part in relative_parts):
-            raise ValueError(f"Runtime/workspace data must not enter a Skill candidate: {item.relative_to(source)}")
+    validate_candidate_tree(source)
     source_hash = sha256_tree(source)
     proposal["source_tree_hash"] = source_hash
     folder = candidate_dir(proposal_id)
@@ -140,11 +150,17 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
     return record
 
 
+def validate_candidate_tree(content):
+    forbidden_runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv"}
+    for item in iter_skill_files(content):
+        if any(part in forbidden_runtime_dirs for part in item.relative_to(content).parts):
+            raise ValueError(f"Runtime/workspace data must not enter a Skill candidate: {item.relative_to(content)}")
+
+
 def inspect_candidate(proposal_id):
     folder, record, path = load_candidate(proposal_id)
     content = Path(record["candidate_content"])
-    if not content.is_dir() or has_symlink_component(content):
-        raise ValueError("Candidate content path is missing or contains a symlink")
+    validate_candidate_tree(content)
     actual = sha256_tree(content)
     repo = Path(record["candidate_worktree"])
     status = get_status(repo)
@@ -217,6 +233,7 @@ def approve_candidate(proposal_id, approved_by, allowed_roots):
         raise ValueError("Proposal must be evaluated before approval")
     evaluation = json.loads(evaluation_path.read_text(encoding="utf-8"))
     content = Path(record["candidate_content"])
+    validate_candidate_tree(content)
     digest = sha256_tree(content)
     if evaluation.get("status") != "passed" or evaluation.get("candidate_hash") != digest:
         raise ValueError("Evaluation does not pass for the exact current candidate hash")
