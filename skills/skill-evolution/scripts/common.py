@@ -91,6 +91,62 @@ def sensitive_skill_files(root):
     return findings
 
 
+RUNTIME_DIR_NAMES = {
+    "workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__",
+    ".pytest_cache", ".venv", "venv",
+}
+RUNTIME_FILE_NAMES = {
+    ".ds_store", "thumbs.db", ".env", "id_rsa", "id_ed25519",
+    "known_hosts", "authorized_keys",
+}
+
+
+def is_runtime_data_path(relative):
+    """Return whether a Skill-relative path is protected runtime or credential data."""
+    parts = Path(str(relative).replace("\\", "/")).parts
+    if any(part.casefold() in RUNTIME_DIR_NAMES for part in parts):
+        return True
+    name = parts[-1].casefold() if parts else ""
+    if name in RUNTIME_FILE_NAMES:
+        return True
+    if name.endswith((".pyc", ".pyo", ".pem", ".key", ".p12", ".pfx", ".token")):
+        return True
+    return name.startswith(".env.") and name != ".env.example"
+
+
+def file_manifest(root, *, exclude_runtime_data=True):
+    """Return a stable whole-file manifest without executing or decoding file contents."""
+    import stat
+
+    root = Path(root).expanduser()
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError(f"Manifest root must be a real directory: {root}")
+    root = root.resolve()
+    entries = []
+    for item in iter_skill_files(root, exclude_runtime_data=exclude_runtime_data):
+        relative = item.relative_to(root).as_posix()
+        sample = item.open("rb")
+        try:
+            prefix = sample.read(8192)
+        finally:
+            sample.close()
+        is_text = b"\\x00" not in prefix
+        if is_text:
+            try:
+                prefix.decode("utf-8")
+            except UnicodeDecodeError:
+                is_text = False
+        info = item.stat()
+        entries.append({
+            "path": relative,
+            "size": info.st_size,
+            "sha256": sha256_file(item),
+            "mode": format(stat.S_IMODE(info.st_mode), "04o"),
+            "content_kind": "text" if is_text else "binary",
+        })
+    return sorted(entries, key=lambda entry: entry["path"].casefold())
+
+
 def sha256_tree(root, *, exclude_git_metadata=True, exclude_runtime_data=False):
     """Hash every regular file in a Skill tree; never silently omit large files."""
     raw_root = Path(root).expanduser()
@@ -102,6 +158,8 @@ def sha256_tree(root, *, exclude_git_metadata=True, exclude_runtime_data=False):
                                  exclude_runtime_data=exclude_runtime_data, reject_symlinks=True):
         rel = item.relative_to(root).as_posix()
         h.update(rel.encode("utf-8")); h.update(bytes([0]))
+        import stat
+        h.update(format(stat.S_IMODE(item.stat().st_mode), "04o").encode("ascii")); h.update(bytes([0]))
         h.update(sha256_file(item).encode("ascii"))
     return h.hexdigest()
 
