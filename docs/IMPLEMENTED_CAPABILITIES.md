@@ -23,6 +23,11 @@ This document distinguishes executable code from host-Agent responsibilities and
 | User Skills Git governance | `skills_git_manager.py` | Direct children only; parent-managed Skills are never nested; fast-forward-only pull |
 | Git migration preflight | `git_migration_check.py` | Read-only direct-child scan; project Skills are located under `.agents/skills/` |
 | Manifest migration | `migrate_manifest_v21.py` | Explicit preview/apply; requires managed snapshot hash verification |
+| Creator standalone package | `package_skill_creator.py`, `install_skill_creator.py` | Self-contained ZIP, SHA-256 manifest verification, symlink rejection, non-overwriting install |
+| Evolution standalone package | `package_skill_evolution.py`, `install_skill_evolution.py` | Bundles manual lifecycle CLIs, schemas, references, validators, and legacy workspace migration; no passive telemetry |
+| Combined Skill Suite | `package_skill_suite.py`, `install_skill_suite.py` | Bundles two independently installable Skills; preflights both destinations and rolls back partial copies |
+| Evolution workspace migration | `migrate_evolution_workspace.py` | Dry-run by default; copy-only, per-file SHA-256 verification; never deletes or overwrites legacy data |
+| Distributable structure profile | `validate_structure.py --distributable` | Requires references/, rejects Skill-local workflows/, checks name/directory alignment |
 
 ## Host Agent responsibilities
 
