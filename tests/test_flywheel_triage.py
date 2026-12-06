@@ -51,6 +51,12 @@ class FlywheelTriageTests(unittest.TestCase):
         result = triage.assess(self.observation(source_type=["not", "a", "string"]))
         self.assertEqual(result["decision"], "invalid_observation")
 
+    def test_invalid_skill_id_does_not_become_an_output_path(self):
+        line = json.dumps(self.observation(skill_id="../escape"))
+        record = triage.triage_line(line, 1)
+        self.assertEqual(record["decision"], "invalid_observation")
+        self.assertIsNone(record["skill_id"])
+
     def test_naive_timestamps_are_rejected(self):
         result = triage.assess(self.observation(recorded_at="2026-12-05T10:00:00"))
         self.assertEqual(result["decision"], "invalid_observation")
