@@ -2,6 +2,8 @@
 
 ## 2.1.0 — Git-Native lifecycle (in development)
 
+- Added a privacy-minimized Flywheel observation schema and explicit evidence-source contract; passive DSH runtime telemetry remains unverified and is not assumed.
+
 - Added independent Skill Creator and Skill Feedback Flywheel package specifications with a finite creation-to-handoff boundary and ongoing evidence-driven evolution loop.
 - Added a minimal Skill Handoff JSON Schema; automatic telemetry, standalone packaging, and full lifecycle extraction remain unimplemented.
 - Kept Factory self-maintenance separate and converted the legacy feedback-maintain workflow into a compatibility router.
