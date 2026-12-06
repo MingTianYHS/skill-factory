@@ -47,6 +47,14 @@ class FlywheelTriageTests(unittest.TestCase):
         result = triage.assess(self.observation(capture_mode="integration"))
         self.assertEqual(result["decision"], "invalid_observation")
 
+    def test_malformed_enum_types_are_rejected_without_crashing(self):
+        result = triage.assess(self.observation(source_type=["not", "a", "string"]))
+        self.assertEqual(result["decision"], "invalid_observation")
+
+    def test_naive_timestamps_are_rejected(self):
+        result = triage.assess(self.observation(recorded_at="2026-12-05T10:00:00"))
+        self.assertEqual(result["decision"], "invalid_observation")
+
     def test_unknown_category_does_not_become_a_root_cause(self):
         result = triage.assess(self.observation(category="unclassified"))
         self.assertEqual(result["decision"], "ready_for_diagnosis")
