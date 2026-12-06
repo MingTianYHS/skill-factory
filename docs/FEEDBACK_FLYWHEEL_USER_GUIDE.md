@@ -27,7 +27,7 @@ python scripts/flywheel_intake.py \
   --run-id "run-2026-017"
 ```
 
-Omit unknown version/run identifiers; they remain null. If you only know the Skill path and it is inside this Factory repository, you may use `--skill-path` for bounded, read-only frontmatter and Git inspection. The CLI does not guess an identity. It stores `workspace/flywheel/observations/<skill-id>.jsonl`.
+Omit unknown version/run identifiers; they remain null. If you provide `--skill-path` outside this Factory/package directory, also provide `--allowed-root` as the explicit authorized root containing that Skill. The CLI performs bounded, read-only frontmatter and Git inspection within that root. The CLI does not guess an identity. It stores `workspace/flywheel/observations/<skill-id>.jsonl`.
 
 ## 2. Triage: decide whether evidence is ready for diagnosis
 
