@@ -6,7 +6,7 @@ import os
 import shutil
 import uuid
 from pathlib import Path
-from common import sha256_tree, utc_now, write_json, append_jsonl, is_within, has_symlink_component, safe_component
+from common import sha256_tree, utc_now, write_json, append_jsonl, is_within, has_symlink_component, safe_component, sensitive_skill_files
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE = ROOT / "workspace"
@@ -56,6 +56,9 @@ def main():
         if not content.is_dir() or not manifest_path.is_file():
             raise SystemExit(f"Candidate not found: {candidate_dir}")
         reject_symlinks(content)
+        sensitive = sensitive_skill_files(content)
+        if sensitive:
+            raise SystemExit("Refusing to approve or publish credential-like candidate paths:\n" + "\n".join(sensitive))
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         actual_hash = sha256_tree(content)
         if actual_hash != manifest.get("candidate_hash"):
@@ -85,6 +88,30 @@ def main():
             raise SystemExit("Destination is outside all explicitly allowed roots")
         if dest == dest.parent or dest.name in ("", ".", ".."):
             raise SystemExit("Unsafe destination")
+        if dest.exists() and not dest.is_dir():
+            raise SystemExit("Existing destination must be a directory")
+        probe = dest
+        while not probe.exists() and probe != probe.parent:
+            probe = probe.parent
+        try:
+            from git_ops import discover_repo, GitError
+            repo_info = discover_repo(probe)
+        except GitError:
+            repo_info = None
+        if repo_info is not None:
+            from git_release import approve_candidate
+            source_record = managed_manifest.get("source") if isinstance(managed_manifest.get("source"), dict) else {}
+            git_manifest = dict(manifest)
+            git_manifest["source_scope"] = managed_manifest.get("source_scope") or source_record.get("scope") or ""
+            git_approval = approve_candidate(
+                repository=repo_info.root, destination=dest, allowed_roots=allowed,
+                candidate_hash=actual_hash, candidate_id=a.candidate_id, skill_id=a.skill_id,
+                approved_by=a.approved_by, evaluation=evaluation, manifest=git_manifest,
+                expected_current_hash=a.expected_current_hash,
+            )
+            write_json(candidate_dir / "approval.json", git_approval)
+            print(json.dumps(git_approval, ensure_ascii=False, indent=2))
+            return
         current_hash = "absent"
         if dest.exists():
             if not dest.is_dir() or dest.is_symlink():
@@ -118,6 +145,15 @@ def main():
             raise SystemExit("Approval ID/status mismatch")
         if approval.get("candidate_hash") != actual_hash:
             raise SystemExit("Candidate hash no longer matches approved hash")
+        if approval.get("repository_root"):
+            from git_release import publish_candidate
+            release = publish_candidate(
+                repository=Path(approval["repository_root"]), candidate_content=content,
+                approval_path=approval_path, approval=approval, skill_id=a.skill_id,
+                candidate_id=a.candidate_id, candidate_hash=actual_hash, workspace_root=WORKSPACE,
+            )
+            print(json.dumps(release, ensure_ascii=False, indent=2))
+            return
         raw_dest = Path(approval["destination"])
         if has_symlink_component(raw_dest): raise SystemExit("Approved destination now contains a symlink component")
         dest = raw_dest.resolve()
@@ -208,6 +244,11 @@ def main():
         if not release_path.is_file(): raise SystemExit("Release record not found")
         release = json.loads(release_path.read_text(encoding="utf-8"))
         if release.get("status") != "released": raise SystemExit("Release is not in a rollback-eligible state")
+        if release.get("repository_root"):
+            from git_release import rollback_release
+            rolled_back = rollback_release(release_path=release_path, workspace_root=WORKSPACE)
+            print(json.dumps(rolled_back, ensure_ascii=False, indent=2))
+            return
         dest = Path(release["destination"])
         if has_symlink_component(dest): raise SystemExit("Release destination now contains a symlink component")
         if not dest.is_dir() or sha256_tree(dest) != release.get("released_hash"):

@@ -1,12 +1,28 @@
 #!/usr/bin/env python3
 """Read-only, one-level discovery of DSH-compatible Skill roots."""
-import argparse,json,sys
+import argparse,json,sys,hashlib
 from pathlib import Path
-from common import utc_now,sha256_tree,sha256_file,safe_id,write_json,parse_frontmatter
+from common import utc_now,sha256_tree,sha256_file,safe_id,write_json,parse_frontmatter,iter_skill_files,sensitive_skill_files
 from dsh_roots import roots
 
 ROOT=Path(__file__).resolve().parent.parent
-MAX_FILE_BYTES=5*1024*1024
+
+
+def repository_metadata(path, scope, name):
+    try:
+        from git_ops import discover_repo, get_status
+        info = discover_repo(path)
+        status = get_status(info.root)
+        relative = Path(path).resolve().relative_to(info.root).as_posix()
+        if info.root == Path(path).resolve():
+            repo_type = "factory_repo" if name.casefold() == "skill-factory" else "user_skill_repo" if scope == "user" else "nested_skill_repo_violation"
+        elif scope == "project" and relative.startswith(".agents/skills/"):
+            repo_type = "project_parent_repo"
+        else:
+            repo_type = "parent_managed_repo"
+        return str(info.root), repo_type, status.head, relative
+    except Exception:
+        return None, "unmanaged_skill", None, None
 
 def inspect(path,root,provider):
     if path.is_symlink(): return None
@@ -28,21 +44,31 @@ def inspect(path,root,provider):
     if not meta.get("description"): warnings.append("Missing frontmatter description")
     files=[]
     if kind=="directory":
-        for p in sorted(package.rglob("*")):
-            if p.is_symlink():
-                warnings.append(f"Symlink excluded: {p.relative_to(package)}"); continue
-            if p.is_file():
-                if p.stat().st_size>MAX_FILE_BYTES:
-                    warnings.append(f"File exceeds 5 MiB and excluded: {p.relative_to(package)}"); continue
-                files.append(p.relative_to(package).as_posix())
-        digest=sha256_tree(package)
+        try:
+            exclude_runtime = safe_id(name) == "skill-factory"
+            files=[p.relative_to(package).as_posix() for p in iter_skill_files(package, exclude_runtime_data=exclude_runtime)]
+            digest=sha256_tree(package, exclude_runtime_data=exclude_runtime)
+        except ValueError as exc:
+            files=[]
+            digest=None
+            warnings.append(str(exc))
     else:
         files=[path.name]; digest=sha256_file(skill_file)
+    if kind == "directory":
+        sensitive = sensitive_skill_files(package)
+        if sensitive:
+            warnings.append("Credential-like paths require manual review: " + ", ".join(sensitive))
     scope = "user" if provider.startswith("user-") else "project" if provider.startswith("project-") else "custom"
-    return {"skill_id":safe_id(name),"name":name,"description":meta.get("description",""),
-            "source_path":str(path.resolve()),"source_root":str(root.resolve()),
+    source_path = path.resolve()
+    asset_seed = f"{scope}{chr(0)}{str(source_path).casefold()}".encode("utf-8")
+    asset_id = "asset-" + hashlib.sha256(asset_seed).hexdigest()[:20]
+    repo_root, repo_type, repo_head, relative_path = repository_metadata(package, scope, name)
+    return {"asset_id":asset_id,"skill_id":safe_id(name),"name":name,"description":meta.get("description",""),
+            "source_path":str(source_path),"source_root":str(root.resolve()),
             "provider":provider,"scope":scope,"package_type":kind,"status":"discovered",
-            "content_hash":digest,"files":files,"warnings":warnings,"discovered_at":utc_now()}
+            "source_hash":digest,"content_hash":digest,"hash_algorithm":"sha256-tree-v2",
+            "repository_root":repo_root,"repository_type":repo_type,"repo_head":repo_head,
+            "relative_path":relative_path,"files":files,"warnings":warnings,"discovered_at":utc_now()}
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)

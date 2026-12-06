@@ -8,32 +8,37 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
-from common import sha256_file, utc_now, write_json, append_jsonl, has_symlink_component, safe_component
+from common import sha256_file, sha256_tree, utc_now, write_json, append_jsonl, has_symlink_component, safe_component, iter_skill_files
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE = ROOT / "workspace"
-EXCLUDE_DIRS = {".git", "__pycache__", "workspace", ".pytest_cache"}
+EXCLUDE_DIRS = {".git", "__pycache__", "workspace", "runtime", "logs", "cache", "tmp", "temp", "secrets", "credentials", ".ssh", ".pytest_cache", ".venv", "venv"}
 EXCLUDE_FILES = {"*.pyc", "*.pyo"}
 
 def project_hash(root: Path) -> str:
-    import hashlib
-    h = hashlib.sha256()
-    for p in sorted(x for x in root.rglob("*") if x.is_file() and not any(part in EXCLUDE_DIRS for part in x.relative_to(root).parts) and not x.is_symlink()):
-        rel = p.relative_to(root).as_posix()
-        if p.suffix in (".pyc", ".pyo"):
-            continue
-        h.update(rel.encode("utf-8")); h.update(b"\0"); h.update(sha256_file(p).encode("ascii"))
-    return h.hexdigest()
+    """Use the shared complete-file hash policy for Factory source trees."""
+    return sha256_tree(root, exclude_runtime_data=True)
 
 def reject_symlinks(root: Path):
     if root.is_symlink(): raise SystemExit(f"Symlink not allowed in Factory package: {root}")
-    for item in root.rglob("*"):
-        if item.is_symlink(): raise SystemExit(f"Symlink not allowed in Factory package: {item}")
+    try:
+        for _ in iter_skill_files(root, exclude_runtime_data=True):
+            pass
+    except ValueError as exc:
+        raise SystemExit(f"Unsafe Factory source tree: {exc}") from exc
 
 def copy_project(source: Path, dest: Path):
     reject_symlinks(source)
     def ignore(directory, names):
-        ignored = {n for n in names if n in EXCLUDE_DIRS or n.endswith((".pyc", ".pyo"))}
+        sensitive_names = {".env", ".DS_Store", "Thumbs.db", "id_rsa", "id_ed25519", "known_hosts", "authorized_keys", "credentials.json", "secrets.json"}
+        ignored = set()
+        for name in names:
+            if name in EXCLUDE_DIRS or name.endswith((".pyc", ".pyo")):
+                ignored.add(name)
+            elif name in sensitive_names or name.endswith((".pem", ".key", ".p12", ".pfx", ".token")):
+                ignored.add(name)
+            elif name.startswith(".env.") and name != ".env.example":
+                ignored.add(name)
         return ignored
     shutil.copytree(source, dest, ignore=ignore, symlinks=False)
 
@@ -47,7 +52,15 @@ def run_validation(candidate: Path):
         ([sys.executable, "scripts/validate_references.py", "--skill", str(candidate)], "factory_skill_references")
     ]
     for command, name in commands:
-        result = subprocess.run(command, cwd=candidate, text=True, capture_output=True)
+        try:
+            result = subprocess.run(command, cwd=candidate, text=True, capture_output=True, timeout=300)
+        except subprocess.TimeoutExpired as exc:
+            checks.append({"name": name, "passed": False, "review_required": False,
+                           "returncode": None, "timed_out": True,
+                           "stdout": (exc.stdout or "")[-12000:] if isinstance(exc.stdout, str) else "",
+                           "stderr": (exc.stderr or "")[-12000:] if isinstance(exc.stderr, str) else "",
+                           "timeout_seconds": 300})
+            continue
         passed = result.returncode == 0
         review_required = False
         parsed = None
@@ -67,12 +80,14 @@ def run_validation(candidate: Path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    prep = sub.add_parser("prepare"); prep.add_argument("--proposal-id", required=True); prep.add_argument("--source", default=str(ROOT)); prep.add_argument("--baseline-target", default="", help="Existing installed Factory whose current hash is the upgrade baseline")
+    prep = sub.add_parser("prepare"); prep.add_argument("--proposal-id", required=True); prep.add_argument("--source", default=str(ROOT)); prep.add_argument("--baseline-target", default="", help="Legacy directory-swap baseline (deprecated)"); prep.add_argument("--repo", default="", help="Git-Native Factory repository root"); prep.add_argument("--base-ref", default="main", help="Target branch for Git-Native promotion")
     ref = sub.add_parser("refresh"); ref.add_argument("--candidate-id", required=True); ref.add_argument("--reason", required=True)
     val = sub.add_parser("validate"); val.add_argument("--candidate-id", required=True)
-    appr = sub.add_parser("approve"); appr.add_argument("--candidate-id", required=True); appr.add_argument("--target", required=True); appr.add_argument("--approved-by", required=True); appr.add_argument("--review-note", default="")
-    up = sub.add_parser("upgrade"); up.add_argument("--candidate-id", required=True); up.add_argument("--approval-id", required=True)
-    rb = sub.add_parser("rollback"); rb.add_argument("--factory-release-id", required=True)
+    appr = sub.add_parser("approve"); appr.add_argument("--candidate-id", required=True); appr.add_argument("--target", default=""); appr.add_argument("--approved-by", required=True); appr.add_argument("--review-note", default="")
+    up = sub.add_parser("upgrade", aliases=["promote"]); up.add_argument("--candidate-id", required=True); up.add_argument("--approval-id", required=True)
+    rb = sub.add_parser("rollback"); rb.add_argument("--factory-release-id", required=True); rb.add_argument("--reason", default="")
+    st = sub.add_parser("status"); st.add_argument("--candidate-id", required=True)
+    cl = sub.add_parser("cleanup"); cl.add_argument("--candidate-id", required=True)
     a = ap.parse_args()
     try:
         if a.cmd == "prepare": safe_component(a.proposal_id, "proposal-id")
@@ -81,6 +96,12 @@ def main():
     except ValueError as exc: ap.error(str(exc))
 
     if a.cmd == "prepare":
+        if a.repo:
+            from factory_git_cycle import prepare as git_prepare
+            result = git_prepare(repo=Path(a.repo), proposal_id=a.proposal_id,
+                                 workspace=WORKSPACE, base_ref=a.base_ref)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return
         source = Path(a.source).expanduser().resolve()
         if has_symlink_component(source): raise SystemExit("Factory source path contains a symlink component")
         if not (source / "SKILL.md").is_file() or "name: skill-factory" not in (source / "SKILL.md").read_text(encoding="utf-8"):
@@ -116,6 +137,11 @@ def main():
         rel_path = WORKSPACE / "factory" / "releases" / f"{a.factory_release_id}.json"
         if not rel_path.is_file(): raise SystemExit("Factory release record not found")
         rel = json.loads(rel_path.read_text(encoding="utf-8"))
+        if rel.get("repository_root"):
+            from factory_git_cycle import rollback as git_rollback
+            result = git_rollback(release_id=a.factory_release_id, workspace=WORKSPACE, reason=a.reason)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return
         if rel.get("status") != "released": raise SystemExit("Factory release is not rollback eligible")
         target, backup = Path(rel["target"]), Path(rel["backup_path"])
         if has_symlink_component(target): raise SystemExit("Active Factory path now contains a symlink component")
@@ -128,8 +154,10 @@ def main():
         staged = target.parent / f".{target.name}.{a.factory_release_id}.rollback-staging"
         previous = target.parent / f".{target.name}.{a.factory_release_id}.rollback-current"
         copy_project(backup, staged)
-        if (backup / "workspace").is_dir():
-            shutil.copytree(backup / "workspace", staged / "workspace", dirs_exist_ok=True)
+        # Roll back code only. Preserve the currently active Workspace, including
+        # feedback and release events created after the original upgrade.
+        if (target / "workspace").is_dir():
+            shutil.copytree(target / "workspace", staged / "workspace", dirs_exist_ok=True)
         os.replace(target, previous)
         try:
             os.replace(staged, target)
@@ -145,11 +173,41 @@ def main():
         print(f"Factory rollback complete: {a.factory_release_id}")
         return
 
+    if a.cmd in ("status", "cleanup"):
+        candidate_manifest = WORKSPACE / "factory" / "candidates" / a.candidate_id / "factory-candidate.json"
+        if not candidate_manifest.is_file():
+            raise SystemExit(f"Factory candidate not found: {a.candidate_id}")
+        candidate_record = json.loads(candidate_manifest.read_text(encoding="utf-8"))
+        if candidate_record.get("lifecycle") != "git_worktree":
+            raise SystemExit("status/cleanup are available only for Git Worktree candidates")
+        from factory_git_cycle import status as git_status, cleanup as git_cleanup
+        result = git_status(candidate_id=a.candidate_id, workspace=WORKSPACE) if a.cmd == "status" else git_cleanup(candidate_id=a.candidate_id, workspace=WORKSPACE)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
+
     candidate_dir = WORKSPACE / "factory" / "candidates" / a.candidate_id
-    content = candidate_dir / "content"
     manifest_path = candidate_dir / "factory-candidate.json"
-    if not content.is_dir() or not manifest_path.is_file(): raise SystemExit(f"Factory candidate not found: {candidate_dir}")
+    if not manifest_path.is_file(): raise SystemExit(f"Factory candidate not found: {candidate_dir}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("lifecycle") == "git_worktree":
+        from factory_git_cycle import validate as git_validate, approve as git_approve, promote as git_promote
+        if a.cmd == "refresh":
+            raise SystemExit("Git Worktree candidates are edited in their candidate Worktree; refresh is not supported")
+        if a.cmd == "validate":
+            result = git_validate(candidate_id=a.candidate_id, workspace=WORKSPACE)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            if not result.get("passed"): raise SystemExit(2)
+            return
+        if a.cmd == "approve":
+            result = git_approve(candidate_id=a.candidate_id, approved_by=a.approved_by,
+                                 review_note=a.review_note, workspace=WORKSPACE)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return
+        if a.cmd in ("upgrade", "promote"):
+            result = git_promote(candidate_id=a.candidate_id, approval_id=a.approval_id, workspace=WORKSPACE)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return
+    content = candidate_dir / "content"
     candidate_hash = project_hash(content)
     if a.cmd == "refresh":
         if (candidate_dir / "approval.json").exists(): raise SystemExit("Approved Factory candidates are immutable; create a new candidate")
@@ -214,7 +272,7 @@ def main():
         print(json.dumps(approval, ensure_ascii=False, indent=2))
         return
 
-    if a.cmd == "upgrade":
+    if a.cmd in ("upgrade", "promote"):
         approval_path = candidate_dir / "approval.json"
         if not approval_path.is_file(): raise SystemExit("Factory upgrade requires explicit approval")
         approval = json.loads(approval_path.read_text(encoding="utf-8"))

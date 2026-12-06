@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "feature/**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.10", "3.12"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Compile Python sources
+        run: python -m compileall -q scripts tests
+      - name: Run unit tests
+        env:
+          PYTHONPATH: scripts
+        run: python -m unittest discover -s tests -v
+      - name: Validate Skill metadata
+        run: python scripts/validate_skill.py --skill .
+      - name: Validate Skill structure
+        run: python scripts/validate_structure.py --skill .
+      - name: Validate local references
+        run: python scripts/validate_references.py --skill .
+
+      - name: Validate Skill Creator metadata
+        run: python scripts/validate_skill.py --skill packages/skill-creator
+      - name: Validate Skill Creator structure
+        run: python scripts/validate_structure.py --skill packages/skill-creator --distributable
+      - name: Validate Skill Creator references
+        run: python scripts/validate_references.py --skill packages/skill-creator
+      - name: Validate Skill Evolution metadata
+        run: python scripts/validate_skill.py --skill packages/skill-evolution
+      - name: Validate Skill Evolution structure
+        run: python scripts/validate_structure.py --skill packages/skill-evolution --distributable
+      - name: Validate Skill Evolution references
+        run: python scripts/validate_references.py --skill packages/skill-evolution
+      - name: Parse Skill Handoff schema
+        run: python -c "import json; from pathlib import Path; json.loads(Path('schemas/skill-handoff.schema.json').read_text(encoding='utf-8'))"
+      - name: Parse Evolution observation schema
+        run: python -c "import json; from pathlib import Path; json.loads(Path('schemas/evolution-observation.schema.json').read_text(encoding='utf-8'))"
+      - name: Test Evolution Intake, Triage, Diagnosis, Proposal, Candidate, and Packaging
+        env:
+          PYTHONPATH: scripts
+        run: python -m unittest discover -s tests -p 'test_evolution_*.py' -v
+      - name: Parse Evolution diagnosis and proposal schemas
+        run: python -c "import json; from pathlib import Path; [json.loads(Path(p).read_text(encoding='utf-8')) for p in ['schemas/evolution-diagnosis.schema.json', 'schemas/evolution-proposal.schema.json', 'schemas/evolution-candidate.schema.json']]"
+      - name: Parse Evolution triage schema
+        run: python -c "import json; from pathlib import Path; json.loads(Path('schemas/evolution-triage.schema.json').read_text(encoding='utf-8'))"
+
+  package:
+    name: Build Creator, Evolution, and Skill Suite packages
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build standalone Creator package
+        run: python scripts/package_skill_creator.py
+      - name: Build standalone Evolution package
+        run: python scripts/package_skill_evolution.py
+      - name: Build combined Skill Suite package
+        run: python scripts/package_skill_suite.py
+      - name: Upload installable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: skill-suite-${{ github.sha }}
+          path: |
+            dist/skill-creator.zip
+            dist/skill-evolution.zip
+            dist/skill-suite.zip
+          if-no-files-found: error
+          retention-days: 14

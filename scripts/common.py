@@ -10,12 +10,99 @@ def sha256_file(path):
         for chunk in iter(lambda:f.read(1024*1024),b""): h.update(chunk)
     return h.hexdigest()
 
-def sha256_tree(root, max_file_bytes=5*1024*1024):
-    root=Path(root); h=hashlib.sha256()
-    for p in sorted(x for x in root.rglob("*") if x.is_file() and not x.is_symlink()):
-        if p.stat().st_size > max_file_bytes: continue
-        rel=p.relative_to(root).as_posix()
-        h.update(rel.encode()); h.update(b"\0"); h.update(sha256_file(p).encode())
+def iter_skill_files(root, *, exclude_git_metadata=True, exclude_runtime_data=False, reject_symlinks=True, exclude_dirs=()):
+    """Yield regular Skill files in stable order under an explicit traversal policy."""
+    import os
+    import stat
+    root = Path(root)
+    if root.is_symlink():
+        raise ValueError(f"Symlink root is not allowed: {root}")
+    if not root.is_dir():
+        raise ValueError(f"File traversal root is not a directory: {root}")
+    git_names = {".git"} if exclude_git_metadata else set()
+    runtime_dirs = {"workspace", "runtime", "logs", "cache", "tmp", "temp", "__pycache__", ".pytest_cache", ".venv", "venv", "secrets", "credentials", ".ssh"} if exclude_runtime_data else set()
+    runtime_dirs.update(exclude_dirs)
+    runtime_files = {".DS_Store", "Thumbs.db", ".env", "id_rsa", "id_ed25519", "known_hosts", "authorized_keys"} if exclude_runtime_data else set()
+    def raise_walk_error(error):
+        raise error
+    for current, dirs, files in os.walk(root, topdown=True, followlinks=False, onerror=raise_walk_error):
+        current_path = Path(current)
+        kept_dirs = []
+        for name in sorted(dirs):
+            item = current_path / name
+            if name in git_names:
+                if current_path != root:
+                    raise ValueError(f"Nested Git metadata is not allowed in Skill content: {item}")
+                continue
+            if name in runtime_dirs:
+                continue
+            if item.is_symlink():
+                if reject_symlinks:
+                    raise ValueError(f"Symlink is not allowed in Skill tree: {item}")
+                continue
+            kept_dirs.append(name)
+        dirs[:] = kept_dirs
+        for name in sorted(files):
+            if name in git_names:
+                if current_path != root:
+                    raise ValueError(f"Nested Git metadata is not allowed in Skill content: {current_path / name}")
+                continue
+            if name in runtime_files or (exclude_runtime_data and (
+                name.endswith((".pyc", ".pyo", ".pem", ".key", ".p12", ".pfx", ".token"))
+                or (name.startswith(".env.") and name != ".env.example")
+            )):
+                continue
+            item = current_path / name
+            try:
+                info = item.lstat()
+            except OSError as exc:
+                raise ValueError(f"Unable to inspect Skill file {item}: {exc}") from exc
+            if stat.S_ISLNK(info.st_mode):
+                if reject_symlinks:
+                    raise ValueError(f"Symlink is not allowed in Skill tree: {item}")
+                continue
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError(f"Non-regular file is not allowed in Skill tree: {item}")
+            yield item
+
+
+
+def sensitive_skill_files(root):
+    """Return credential-like paths that must never enter source Git commits."""
+    forbidden_names = {".env", "id_rsa", "id_ed25519", "known_hosts", "authorized_keys", "credentials.json", "secrets.json"}
+    forbidden_suffixes = (".pem", ".key", ".p12", ".pfx", ".token")
+    findings = []
+    for item in iter_skill_files(
+        root, exclude_runtime_data=False,
+        exclude_dirs={"workspace", "runtime", "logs", "cache", "tmp", "temp",
+                      "__pycache__", ".pytest_cache", ".venv", "venv"},
+    ):
+        relative = item.relative_to(Path(root)).as_posix()
+        parts = Path(relative).parts
+        if parts and parts[0] in {"workspace", "runtime", "logs", "cache", "tmp", "temp",
+                                  "__pycache__", ".pytest_cache", ".venv", "venv"}:
+            continue
+        if item.name in forbidden_names or item.name.endswith(forbidden_suffixes):
+            findings.append(relative)
+        elif item.name.startswith(".env.") and item.name != ".env.example":
+            findings.append(relative)
+        elif any(part in {"secrets", "credentials", ".ssh"} for part in parts):
+            findings.append(relative)
+    return findings
+
+
+def sha256_tree(root, *, exclude_git_metadata=True, exclude_runtime_data=False):
+    """Hash every regular file in a Skill tree; never silently omit large files."""
+    raw_root = Path(root).expanduser()
+    if raw_root.is_symlink():
+        raise ValueError(f"Symlink root is not allowed: {raw_root}")
+    root = raw_root.resolve()
+    h = hashlib.sha256()
+    for item in iter_skill_files(root, exclude_git_metadata=exclude_git_metadata,
+                                 exclude_runtime_data=exclude_runtime_data, reject_symlinks=True):
+        rel = item.relative_to(root).as_posix()
+        h.update(rel.encode("utf-8")); h.update(bytes([0]))
+        h.update(sha256_file(item).encode("ascii"))
     return h.hexdigest()
 
 def safe_id(value):

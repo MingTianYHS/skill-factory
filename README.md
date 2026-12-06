@@ -1,6 +1,8 @@
-# Skill Factory 2.0.0 — DSH-first Skill lifecycle engineering system
+# Skill Factory 2.1.0 — Git-Native Skill lifecycle engineering system
 
 Skill Factory is a Skill package operated primarily through DSH, with deterministic local Python tooling. It manages Skills stored in ordinary user-level and project-level `.agents/skills` directories. It is not a DSH plugin and does not modify the DSH runtime.
+
+> **v2.1.0 development branch:** this branch builds on the v2.0.1 repository baseline. Git is the source-history authority for Git-managed Skills and Factory releases; Workspace remains local runtime state. See [Git-Native lifecycle guide](docs/GIT_NATIVE_V2.1.0.md) and [implementation plan](docs/plans/v2.1.0-git-native-plan.md). This is not yet a production release; follow the manual Windows + DSH acceptance gate before deployment.
 
 ## Product principles
 
@@ -8,7 +10,7 @@ Skill Factory is a Skill package operated primarily through DSH, with determinis
 - **Filesystem-First:** user and project `.agents/skills` directories are the primary asset locations.
 - **Skill-Native:** the Factory itself remains `SKILL.md + Workflows + Python Scripts + Schemas + References`.
 - **AI Executes · Human Governs:** AI may analyze, create, test, and prepare candidates; humans approve exact releases and Factory upgrades.
-- **Two separate feedback flywheels:** managed Skills evolve from usage feedback; Factory evolves from Factory-specific operational feedback.
+- **Separate governance:** Skill Creator, Skill Evolution, and protected Factory self-maintenance have distinct missions and data ownership.
 
 ## Default Skill locations
 
@@ -82,7 +84,49 @@ Import copies files into the Factory workspace; it does not edit the source. If 
 python scripts/version_manager.py snapshot --skill-id <skill-id> --version-id v2 --allowed-root "<approved-skills-root>"
 ```
 
-## Managed Skill feedback flywheel
+## Skill Creator and Skill Evolution
+
+The two independently installable Skills have separate missions and data ownership. Creator handles finite new-Skill creation and initial delivery; Evolution handles ongoing evidence-based maintenance of existing Skills. The combined Skill Suite is only a distribution bundle, not a third Skill or shared Workspace.
+
+Build the three installable artifacts from the repository root:
+
+```bash
+python scripts/package_skill_creator.py
+python scripts/package_skill_evolution.py
+python scripts/package_skill_suite.py
+```
+
+The resulting ZIPs are `dist/skill-creator.zip`, `dist/skill-evolution.zip`, and `dist/skill-suite.zip`. Each standalone package has its own SHA-256 manifest and non-overwriting installer.
+
+Install either Skill independently after extracting its ZIP:
+
+```bash
+python scripts/install_skill_creator.py --source ./skill-creator
+python scripts/install_skill_evolution.py --source ./skill-evolution
+```
+
+Or install both as one preflighted transaction from the extracted Suite:
+
+```bash
+python install_skill_suite.py --source .
+```
+
+The Suite installer verifies both nested packages and checks that both destinations are available before copying either one. If installation fails during copying or post-copy verification, it removes only the directories created by that attempt. The two Skills remain independent after installation.
+
+### Evolution workspace migration
+
+Existing installations may have records under the legacy `workspace/flywheel/` directory. Migration is explicit, copy-only, and hash-verified. First review a dry-run:
+
+```bash
+python scripts/migrate_evolution_workspace.py --source "<old-workspace>/flywheel" --destination "<new-workspace>/evolution"
+```
+
+Then repeat with `--apply` to copy the files. The source is never deleted or rewritten, existing destinations are never merged or overwritten, and JSONL bytes (including record IDs and timestamps) are preserved. Back up sensitive workspace data before migration. The legacy package identifier `skill-feedback-flywheel` is retained only to identify old installations; no automatic in-place upgrade is performed.
+
+See [Skill Evolution operator guide](docs/EVOLUTION_USER_GUIDE.md), [Creator packaging](packages/skill-creator/references/packaging.md), and [Evolution packaging](packages/skill-evolution/references/packaging.md).
+
+## Legacy managed feedback workflow (compatibility)
+
 
 1. Record minimal feedback against the exact Skill version and run:
 
@@ -152,7 +196,7 @@ To roll back, run from the same staging directory:
 python scripts/factory_cycle.py rollback --factory-release-id <factory-release-id>
 ```
 
-## Factory self-improvement flywheel
+## Factory self-maintenance
 
 Factory feedback is kept separate:
 

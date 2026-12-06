@@ -21,10 +21,10 @@ def main():
     if not source.exists() or source.is_symlink(): raise SystemExit("Recorded source is missing or is a symlink")
     if source.is_dir() and any(p.is_symlink() for p in source.rglob("*")):
         raise SystemExit("Recorded source contains symlinks; review and reconcile manually")
-    actual = sha256_tree(source) if source.is_dir() else sha256_file(source)
+    actual = sha256_tree(source, exclude_runtime_data=(a.skill_id == "skill-factory")) if source.is_dir() else sha256_file(source)
     expected = manifest["content_hash"]
     status = "unchanged" if actual == expected else "external_change"
-    result = {"schema_version": "2.0", "skill_id": a.skill_id, "source_path": str(source),
+    result = {"schema_version": "2.1", "skill_id": a.skill_id, "source_path": str(source),
               "expected_hash": expected, "observed_hash": actual, "status": status, "checked_at": utc_now()}
     if status == "external_change":
         registry_path = ROOT / "workspace/registry/skills.json"
