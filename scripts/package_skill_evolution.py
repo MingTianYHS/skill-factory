@@ -72,7 +72,7 @@ def build_package(repo_root, output_dir, archive_path=None):
             if not src.is_file() or src.is_symlink():
                 raise ValueError(f"Required schema missing or unsafe: {src}")
             shutil.copy2(src, schemas_dir / name)
-        guide = root / "docs" / "FEEDBACK_FLYWHEEL_USER_GUIDE.md"
+        guide = root / "docs" / "EVOLUTION_USER_GUIDE.md"
         if not guide.is_file():
             raise ValueError("End-to-end operator guide is missing")
         shutil.copy2(guide, staging / "USER_GUIDE.md")
