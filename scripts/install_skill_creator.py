@@ -55,8 +55,8 @@ def install_package(source, skills_root):
     if destination.exists() or destination.is_symlink():
         raise ValueError("Destination already exists or is unsafe; refusing to overwrite")
     root.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(package, destination)
     try:
+        shutil.copytree(package, destination)
         verify_package(destination)
     except Exception:
         shutil.rmtree(destination, ignore_errors=True)
