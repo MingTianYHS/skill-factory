@@ -16,20 +16,29 @@ class EvolutionPackagingTests(unittest.TestCase):
             root.mkdir()
             local_source.parent.mkdir(parents=True)
             shutil.copytree(source, local_source)
+            (local_source / "workspace" / "evolution").mkdir(parents=True)
+            (local_source / "workspace" / "evolution" / "feedback.jsonl").write_text("sensitive\n", encoding="utf-8")
+            (local_source / "scripts" / "__pycache__").mkdir()
+            (local_source / "scripts" / "__pycache__" / "stale.pyc").write_bytes(b"bytecode")
             output = root / "dist" / "skill-evolution"
             archive = root / "dist" / "skill-evolution.zip"
             builder.build_package(root, output, archive)
             self.assertTrue(archive.is_file())
+            self.assertFalse((output / "workspace").exists())
+            self.assertFalse((output / "scripts" / "__pycache__").exists())
             verified, manifest = installer.verify_package(output)
             self.assertEqual(manifest["package_id"], "skill-evolution")
             package_root = Path(tmp) / "package-install" / ".agents" / "skills"
             installed = installer.install_package(verified, package_root)
             self.assertTrue(Path(installed["installed"], "SKILL.md").is_file())
             direct_root = Path(tmp) / "direct-install" / ".agents" / "skills"
-            direct = installer.install_package(source, direct_root)
-            self.assertTrue((Path(direct["installed"]) / "PACKAGE-MANIFEST.json").is_file())
+            direct = installer.install_package(local_source, direct_root)
+            direct_installed = Path(direct["installed"])
+            self.assertTrue((direct_installed / "PACKAGE-MANIFEST.json").is_file())
+            self.assertFalse((direct_installed / "workspace").exists())
+            self.assertFalse((direct_installed / "scripts" / "__pycache__").exists())
             with self.assertRaisesRegex(ValueError, "already exists"):
-                installer.install_package(source, direct_root)
+                installer.install_package(local_source, direct_root)
 
 
 if __name__ == "__main__":

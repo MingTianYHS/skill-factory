@@ -14,6 +14,12 @@ class SkillSuitePackagingTests(unittest.TestCase):
         skills.mkdir(parents=True)
         shutil.copytree(repo / "skills" / "skill-creator", skills / "skill-creator")
         shutil.copytree(repo / "skills" / "skill-evolution", skills / "skill-evolution")
+        for skill_id in ("skill-creator", "skill-evolution"):
+            skill = skills / skill_id
+            (skill / "workspace" / "private").mkdir(parents=True)
+            (skill / "workspace" / "private" / "feedback.jsonl").write_text("sensitive\n", encoding="utf-8")
+            (skill / "scripts" / "__pycache__").mkdir()
+            (skill / "scripts" / "__pycache__" / "stale.pyc").write_bytes(b"bytecode")
         scripts = root / "scripts"
         scripts.mkdir()
         shutil.copy2(repo / "scripts" / "install_skill_suite.py", scripts / "install_skill_suite.py")
@@ -27,11 +33,19 @@ class SkillSuitePackagingTests(unittest.TestCase):
             archive = root / "dist" / "skill-suite.zip"
             suite_builder.build_suite(root, output, archive)
             self.assertTrue(archive.is_file())
+            for skill_id in ("skill-creator", "skill-evolution"):
+                built_skill = output / "skills" / skill_id
+                self.assertFalse((built_skill / "workspace").exists())
+                self.assertFalse((built_skill / "scripts" / "__pycache__").exists())
             skills_root = Path(tmp) / "user" / ".agents" / "skills"
             result = installer.install_suite(output, skills_root)
             self.assertEqual([Path(p).name for p in result["installed"]], ["skill-creator", "skill-evolution"])
             self.assertTrue((skills_root / "skill-creator" / "SKILL.md").is_file())
             self.assertTrue((skills_root / "skill-evolution" / "SKILL.md").is_file())
+            for skill_id in ("skill-creator", "skill-evolution"):
+                installed_skill = skills_root / skill_id
+                self.assertFalse((installed_skill / "workspace").exists())
+                self.assertFalse((installed_skill / "scripts" / "__pycache__").exists())
 
     def test_preflight_prevents_partial_install_when_one_destination_exists(self):
         with tempfile.TemporaryDirectory() as tmp:
