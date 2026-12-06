@@ -160,13 +160,17 @@ def triage_line(raw, line_number):
             "proposal_allowed": False, "triaged_at": utc_now(),
         }
     result = assess(record)
+    observation_id = record.get("observation_id") if isinstance(record.get("observation_id"), str) else None
+    skill_id = record.get("skill_id") if isinstance(record.get("skill_id"), str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", record.get("skill_id")) else None
+    source_type = record.get("source_type") if isinstance(record.get("source_type"), str) else None
+    capture_mode = record.get("capture_mode") if isinstance(record.get("capture_mode"), str) else None
     return {
         "schema_version": "1.0",
-        "triage_id": f"TRI-{record.get('observation_id', 'UNKNOWN')}-L{line_number}" if isinstance(record, dict) else f"TRI-L{line_number}",
-        "observation_id": record.get("observation_id") if isinstance(record, dict) else None,
-        "skill_id": record.get("skill_id") if isinstance(record, dict) else None,
-        "source_type": record.get("source_type") if isinstance(record, dict) else None,
-        "capture_mode": record.get("capture_mode") if isinstance(record, dict) else None,
+        "triage_id": f"TRI-{observation_id or 'UNKNOWN'}-L{line_number}",
+        "observation_id": observation_id,
+        "skill_id": skill_id,
+        "source_type": source_type,
+        "capture_mode": capture_mode,
         **result,
         "triaged_at": utc_now(),
     }
