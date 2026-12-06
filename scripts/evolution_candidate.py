@@ -437,6 +437,11 @@ def release_candidate(proposal_id):
             "status": "released", "approved_by": approval["approved_by"],
             "released_at": utc_now(),
         }
+        from git_release import _update_managed_records
+        _update_managed_records(
+            WORKSPACE, record["skill_id"], content, approval["candidate_hash"],
+            release_id, result, rollback=False
+        )
         write_json(WORKSPACE / "releases" / (release_id + ".json"), result)
         approval["status"] = "consumed"
         approval["consumed_at"] = utc_now()
