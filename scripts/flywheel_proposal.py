@@ -18,7 +18,7 @@ def create_proposal(*, skill_id, diagnosis_id, title, problem, scope, recommenda
     proposal_id = proposal_id or "FPR-" + uuid.uuid4().hex[:12]
     safe_component(proposal_id, "proposal id")
     path = workspace / "diagnoses" / f"{skill_id}.jsonl"
-    if not path.is_file() or path.is_symlink():
+    if has_symlink_component(path) or not path.is_file() or path.is_symlink():
         raise ValueError("Diagnosis record file is missing or unsafe")
     diagnosis = None
     with path.open("r", encoding="utf-8") as handle:
