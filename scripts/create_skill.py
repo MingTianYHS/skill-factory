@@ -44,10 +44,11 @@ def create_candidate(*, name, description, scope, project_root=None,
         raise ValueError("Candidate staging path must be separate from the final Skill destination")
     if candidate.exists():
         raise FileExistsError(f"Candidate already exists; refusing to overwrite: {candidate}")
-    if not TEMPLATE.is_file():
-        raise FileNotFoundError(f"Skill scaffold template is missing: {TEMPLATE}")
+    template = Path(factory_root).expanduser().resolve() / "templates" / "skill-template" / "SKILL.md"
+    if not template.is_file():
+        raise FileNotFoundError(f"Skill scaffold template is missing: {template}")
 
-    text = TEMPLATE.read_text(encoding="utf-8")
+    text = template.read_text(encoding="utf-8")
     text = text.replace("{{SKILL_NAME}}", slug).replace(
         "{{SKILL_DESCRIPTION}}", description.replace('"', '\\"')
     )
