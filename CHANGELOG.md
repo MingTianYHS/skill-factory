@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add self-contained Feedback Flywheel package assembly, SHA-256 manifest verification, ZIP output, and non-overwriting installer with packaging tests.
+
+
 - Add a Git Worktree-based Flywheel candidate lifecycle with static validation, human-supplied acceptance/regression evidence, hash-bound approval, Git-native release, and guarded rollback.
 
 
