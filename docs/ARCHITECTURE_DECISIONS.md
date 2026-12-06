@@ -14,9 +14,9 @@
 
 ## ADR-003 — Two separately governed feedback flywheels
 
-**Decision:** Build one flywheel for managed Skills and one for Factory self-improvement. Both share record/analysis primitives but use distinct subject types, feedback streams, candidate paths, approvals, and release targets.  
+**Decision:** Keep the user-Skill feedback/evolution loop separate from the privileged Factory self-maintenance loop. They may reuse low-level record and analysis mechanisms, but they have distinct subjects, candidate paths, approvals, and release targets.  
 **Reason:** Factory must learn from its own operation without allowing ordinary Skill workflows to bypass Factory release protection.  
-**Consequence:** Factory self-upgrade is a privileged, isolated workflow with mandatory tests, human approval, backup, and rollback.
+**Consequence:** Factory self-upgrade remains isolated and requires its own tests, human approval, backup, and rollback.
 
 ## ADR-004 — Candidate-first and hash-bound release
 
@@ -27,24 +27,30 @@
 ## ADR-005 — Evidence classes are explicit
 
 **Decision:** Static checks, fixture tests, human review, and live runtime tests are reported separately.  
-**Reason:** The current v1.2 fixture evaluator does not invoke a live DSH Agent.  
+**Reason:** The current fixture evaluator does not invoke a live DSH Agent.  
 **Consequence:** No generic quality score may conceal the evidence source or imply unverified runtime compatibility.
 
+## ADR-006 — Creator hands off to an independent Skill Feedback Flywheel
 
-## ADR-006 — Separate Skill creation from Skill improvement
+**Status:** Accepted; package specifications are staged on the v2.1.0 development branch.
 
-**Status:** Accepted; implementation is staged behind the v2.1.0 Git-Native foundation.
+**Decision:** Separate the one-time creation mission from the ongoing evolution mission:
+- **Skill Creator** discovers a reusable need, decides whether a Skill is warranted, designs and builds a new Skill, validates it, obtains approval, publishes its initial version, and issues a compact Skill Handoff. Its mission ends at verified delivery.
+- **Skill Feedback Flywheel** observes an already-existing Skill over time, gathers available feedback, distinguishes likely root causes, diagnoses evidence-backed opportunities, proposes bounded changes, validates regressions, obtains approval, publishes approved versions, and observes outcomes.
+- The two Skills own separate workflows and business records. They do not share a business Workspace or require one another at runtime.
+- Their only defined lifecycle handoff is an optional, versioned Skill Handoff contract. The Flywheel can also onboard Skills created elsewhere; Creator does not require the Flywheel to be installed.
+- Git, hashing, Worktrees, validators, approval checks, release, rollback, and audit primitives may be reused as low-level tools or libraries. This does not imply shared business state, a mandatory third Shared Skill, or an undeclared sibling-package dependency.
 
-**Decision:** Provide two independently invocable Skills: Skill Creator for producing new Skills from reusable needs, and Skill Improver for diagnosing and improving existing Skills. Both use one shared lifecycle implementation for discovery, snapshots, candidates, validation, approval, Git release, rollback, and audit records.
-
-**Reason:** Creation and improvement have different baselines, risks, and acceptance criteria. Creation is judged by requirement coverage and the quality of a new package. Improvement is judged by resolving a specific issue while preserving established behavior and passing regression tests.
+**Reason:** Creation has a finite acceptance point: a new Skill has been designed, tested, approved, and delivered. Ongoing evolution is a different operating responsibility driven by real-world observations and preservation of the Skill's established purpose. A shared workflow or workspace would couple two missions that should be independently usable.
 
 **Consequences:**
-- Creator must not overwrite an existing Skill or mutate a Skill used only as a reference.
-- Improver must establish the exact baseline, define acceptance/regression tests before editing, and prefer minimal evidence-backed changes over rewrites.
-- Factory self-improvement remains a separate privileged maintenance workflow; it is not the user-facing Skill Improver.
-- Shared lifecycle code is canonical and maintained once. Independently installable artifacts must not rely on undeclared sibling directories; packaging must include or explicitly depend on a versioned shared runtime.
-- Existing v2.1.0 Git-Native behavior and Workspace records remain compatible during migration.
-- The split is not production-complete until independent installation, migration rehearsal, Windows/Linux CI, and real Windows + DSH acceptance pass.
+- Creator owns creation-time requirements, architecture decisions, initial tests, initial release evidence, and the handoff record. It does not own routine post-release monitoring or iterative maintenance.
+- The Flywheel owns its own feedback intake, observations, diagnosis, proposals, regression evidence, approvals, release records, and outcome tracking.
+- A handoff is descriptive metadata, not an authorization to inspect private runtime data, edit a source tree, or publish. The receiving workflow re-verifies identity, ownership, source path, repository state, baseline hash, and user authorization.
+- Feedback is not automatically a Skill defect. The Flywheel must distinguish instruction/design issues from user-input gaps, external-tool failures, and model/runtime execution failures.
+- The Flywheel must preserve the Skill's declared purpose. A material change of mission is a proposal to create a distinct Skill, not an ordinary improvement.
+- No automatic telemetry or DSH inter-Skill invocation is assumed. Feedback sources must be explicitly available (user reports, supplied logs, tests, or documented runtime integrations).
+- Factory self-maintenance remains a third, privileged concern and is not the user-Skill Feedback Flywheel.
+- Existing v2.1.0 Git-Native safety invariants remain unchanged.
 
-See `docs/plans/creator-improver-separation.md` for the responsibility matrix, package proposal, migration phases, invariants, and definition of done.
+See `docs/plans/creator-improver-separation.md` for the responsibility model, handoff contract, migration plan, and acceptance gates.
