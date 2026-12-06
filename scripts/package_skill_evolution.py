@@ -15,6 +15,18 @@ SCHEMA_FILES = ["evolution-observation.schema.json", "evolution-triage.schema.js
  "evolution-diagnosis.schema.json", "evolution-proposal.schema.json",
  "evolution-candidate.schema.json", "skill.schema.json"]
 
+RUNTIME_DIRS={"__pycache__","workspace","logs","cache","tmp","temp",".pytest_cache",".mypy_cache",".ruff_cache",".venv","venv"}
+
+def _is_runtime_artifact(path,root):
+    rel=path.relative_to(root)
+    return any(part in RUNTIME_DIRS for part in rel.parts) or path.suffix.lower() in {".pyc",".pyo"}
+
+def _package_files(root):
+    return [p for p in root.rglob("*") if p.is_file() and p.name!="PACKAGE-MANIFEST.json" and not _is_runtime_artifact(p,root)]
+
+def _ignore_runtime_artifacts(directory,names):
+    return [name for name in names if name in RUNTIME_DIRS or name.endswith((".pyc",".pyo"))]
+
 def digest(path):
     h = hashlib.sha256()
     with Path(path).open("rb") as handle:
@@ -55,7 +67,7 @@ def build_package(repo_root, output_dir, archive_path=None):
     if staging.exists():
         raise ValueError("Staging path already exists")
     try:
-        shutil.copytree(source, staging)
+        shutil.copytree(source, staging, ignore=_ignore_runtime_artifacts)
         try:
             commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
                                     text=True, capture_output=True, timeout=10, check=True).stdout.strip()
