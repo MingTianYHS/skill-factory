@@ -17,6 +17,7 @@ Load only the workflow needed:
 - Root-cause diagnosis: `workflows/diagnose.md`
 - Bounded proposal drafting: `workflows/proposal.md`
 - Bounded improvement: `workflows/improve.md`
+- Candidate, regression, approval, release, rollback: `workflows/candidate-release.md`
 - Read-only audit: `workflows/audit.md`
 - Candidate and regression evaluation: `workflows/regression.md`
 
@@ -67,6 +68,10 @@ After intake, run `python scripts/flywheel_triage.py --skill-id <skill-id>`. Thi
 ## Diagnosis and proposal gates
 
 Run `python scripts/flywheel_diagnose.py` only after a `ready_for_diagnosis` triage result and human evidence review. Run `python scripts/flywheel_proposal.py` only for a diagnosis explicitly marked proposal-eligible. Proposal records remain drafts with no approval. See `workflows/diagnose.md` and `workflows/proposal.md`.
+
+## Candidate-to-release lifecycle
+
+An accepted proposal can be advanced through `scripts/flywheel_candidate.py`: `prepare` creates an isolated Git Worktree from the exact proposal baseline; `inspect` checks the candidate; `evaluate` runs static validators and records human-supplied acceptance/regression evidence; `approve` binds approval to the exact candidate hash, repository, destination, and allowed roots; `release` promotes through Git-native release primitives; `rollback` creates a guarded Git revert. Every stage is explicit. See `workflows/candidate-release.md`.
 
 ## Current packaging status
 
