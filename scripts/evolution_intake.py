@@ -224,7 +224,7 @@ def main(argv=None):
     parser.add_argument("--observed-at")
     parser.add_argument("--version-id")
     parser.add_argument("--run-id")
-    parser.add_argument("--output-root", default=str(ROOT / "workspace" / "flywheel" / "observations"))
+    parser.add_argument("--output-root", default=str(ROOT / "workspace" / "evolution" / "observations"))
     args = parser.parse_args(argv)
     report = args.report
     if report is None and not sys.stdin.isatty():
@@ -240,8 +240,8 @@ def main(argv=None):
         if has_symlink_component(output_root):
             raise ValueError("Observation output path or one of its ancestors is a symlink")
         output_root = output_root.resolve()
-        if not is_within(output_root, ROOT / "workspace" / "flywheel" / "observations"):
-            raise ValueError("Output must remain inside repository workspace/flywheel")
+        if not is_within(output_root, ROOT / "workspace" / "evolution" / "observations"):
+            raise ValueError("Output must remain inside repository workspace/evolution")
         destination = output_root / (record["skill_id"] + ".jsonl")
         if has_symlink_component(destination):
             raise ValueError("Observation output file or an ancestor is a symlink")

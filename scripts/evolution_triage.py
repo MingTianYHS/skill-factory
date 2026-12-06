@@ -184,15 +184,15 @@ def process_file(input_path, output_root, *, observation_id=None, repo_root=ROOT
     if has_symlink_component(raw_input):
         raise ValueError("Input path or an ancestor is a symlink")
     source = raw_input.resolve(strict=True)
-    allowed_input = root / "workspace" / "flywheel" / "observations"
+    allowed_input = root / "workspace" / "evolution" / "observations"
     if not is_within(source, allowed_input) or not source.is_file():
-        raise ValueError("Input must be a regular file inside workspace/flywheel/observations")
+        raise ValueError("Input must be a regular file inside workspace/evolution/observations")
     raw_output = Path(output_root).expanduser()
     if has_symlink_component(raw_output):
         raise ValueError("Output path or an ancestor is a symlink")
     destination_root = raw_output.resolve()
-    if not is_within(destination_root, root / "workspace" / "flywheel" / "triage"):
-        raise ValueError("Output must remain inside workspace/flywheel/triage")
+    if not is_within(destination_root, root / "workspace" / "evolution" / "triage"):
+        raise ValueError("Output must remain inside workspace/evolution/triage")
     records = []
     with source.open("r", encoding="utf-8") as handle:
         for number, line in enumerate(handle, 1):
@@ -223,16 +223,16 @@ def process_file(input_path, output_root, *, observation_id=None, repo_root=ROOT
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--skill-id", help="Read workspace/flywheel/observations/<skill-id>.jsonl")
+    parser.add_argument("--skill-id", help="Read workspace/evolution/observations/<skill-id>.jsonl")
     parser.add_argument("--input", help="Explicit observation JSONL path within the Flywheel observations directory")
     parser.add_argument("--observation-id", help="Triage only this observation")
-    parser.add_argument("--output-root", default=str(ROOT / "workspace" / "flywheel" / "triage"))
+    parser.add_argument("--output-root", default=str(ROOT / "workspace" / "evolution" / "triage"))
     args = parser.parse_args(argv)
     try:
         if args.input:
             source = Path(args.input)
         elif args.skill_id:
-            source = ROOT / "workspace" / "flywheel" / "observations" / (safe_component(args.skill_id, "skill id") + ".jsonl")
+            source = ROOT / "workspace" / "evolution" / "observations" / (safe_component(args.skill_id, "skill id") + ".jsonl")
         else:
             parser.error("provide --skill-id or --input")
         records = process_file(source, args.output_root, observation_id=args.observation_id)

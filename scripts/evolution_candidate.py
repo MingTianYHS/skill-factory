@@ -16,7 +16,7 @@ from git_ops import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKSPACE = ROOT / "workspace" / "flywheel"
+WORKSPACE = ROOT / "workspace" / "evolution"
 
 
 def proposal_file(proposal_id):
@@ -66,7 +66,7 @@ def load_candidate(proposal_id):
         raise ValueError("Flywheel candidate not found or unsafe")
     record = json.loads(path.read_text(encoding="utf-8"))
     worktree = Path(record["candidate_worktree"])
-    temp_root = Path(tempfile.gettempdir()) / "skill-factory-flywheel-worktrees"
+    temp_root = Path(tempfile.gettempdir()) / "skill-evolution-worktrees"
     if has_symlink_component(worktree) or not is_within(worktree, temp_root) or not worktree.is_dir():
         raise ValueError("Candidate Worktree is outside the managed temporary root or is unsafe")
     repository = Path(record["repository_root"]).resolve(strict=True)
@@ -135,8 +135,8 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
     if has_symlink_component(folder) or folder.exists():
         raise ValueError("Candidate record already exists for this proposal")
     repo_key = hashlib.sha256(str(repo).casefold().encode("utf-8")).hexdigest()[:16]
-    worktree = Path(tempfile.gettempdir()) / "skill-factory-flywheel-worktrees" / repo_key / proposal_id
-    branch = f"sf/flywheel/{proposal['skill_id']}/{proposal_id}"
+    worktree = Path(tempfile.gettempdir()) / "skill-evolution-worktrees" / repo_key / proposal_id
+    branch = f"sf/evolution/{proposal['skill_id']}/{proposal_id}"
     create_worktree(repo, worktree, branch, status.head)
     content = worktree if relative == "." else worktree.joinpath(*PurePosixPath(relative).parts)
     record = {

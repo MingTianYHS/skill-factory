@@ -31,7 +31,7 @@ def load_jsonl(path):
 
 def build_diagnosis(*, skill_id, observation_id, cause, confidence, facts,
                     hypotheses, reviewed_evidence, recommended_action, reviewer,
-                    baseline_hash, workspace=ROOT / "workspace" / "flywheel"):
+                    baseline_hash, workspace=ROOT / "workspace" / "evolution"):
     safe_component(skill_id, "skill id")
     safe_component(observation_id, "observation id")
     if cause not in CAUSES:
@@ -107,7 +107,7 @@ def main(argv=None):
             recommended_action=args.recommended_action, reviewer=args.reviewer,
             baseline_hash=args.baseline_hash or None,
         )
-        target = ROOT / "workspace" / "flywheel" / "diagnoses" / (record["skill_id"] + ".jsonl")
+        target = ROOT / "workspace" / "evolution" / "diagnoses" / (record["skill_id"] + ".jsonl")
         if has_symlink_component(target):
             raise ValueError("Diagnosis output path contains a symlink")
         append_jsonl(target, record)

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def create_proposal(*, skill_id, diagnosis_id, title, problem, scope, recommendation,
                     acceptance, regression, risk, rollback, author,
-                    workspace=ROOT / "workspace" / "flywheel", proposal_id=None):
+                    workspace=ROOT / "workspace" / "evolution", proposal_id=None):
     safe_component(skill_id, "skill id")
     safe_component(diagnosis_id, "diagnosis id")
     proposal_id = proposal_id or "FPR-" + uuid.uuid4().hex[:12]
@@ -94,7 +94,7 @@ def main(argv=None):
             acceptance=args.acceptance, regression=args.regression,
             risk=args.risk, rollback=args.rollback, author=args.author,
         )
-        target = ROOT / "workspace" / "flywheel" / "proposals" / (record["proposal_id"] + ".json")
+        target = ROOT / "workspace" / "evolution" / "proposals" / (record["proposal_id"] + ".json")
         if has_symlink_component(target):
             raise ValueError("Proposal output path contains a symlink")
         write_json(target, record)
