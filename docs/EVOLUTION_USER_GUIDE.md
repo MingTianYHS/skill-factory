@@ -87,7 +87,7 @@ python scripts/evolution_proposal.py \
 
 The output is a draft in `workspace/evolution/proposals/<proposal-id>.json`. Review its scope, risks, acceptance criteria, regression cases, evidence, and baseline. Drafting is not acceptance.
 
-## 5. Candidate: explicitly accept and isolate edits
+## 5. Candidate: choose the Git editing mode
 
 For a standalone Skill repository:
 
@@ -107,7 +107,35 @@ For a project Skill, use the parent repository path and:
 --skill-path .agents/skills/example-skill --source-scope project
 ```
 
-The current repository HEAD must exactly match the proposal's baseline commit and the source worktree must be clean. Candidate files are isolated in a Git Worktree outside the live source path. Edit only the reported `candidate_content` path. Do not edit the live Skill.
+The current repository HEAD must exactly match the proposal's baseline commit and the source worktree must be clean. **Worktree mode is the default**: the CLI creates another working directory attached to the same Git repository and leaves the active checkout unchanged. Edit only the reported `candidate_content` path. This is a real Git Worktree, not a copied repository or independently maintained Skill package.
+
+An optional in-place mode edits the checked-out Skill directory on a newly created candidate branch. Use it only when no running Agent/DSH session may read the Skill during editing. It requires explicit acknowledgment:
+
+```bash
+python scripts/evolution_candidate.py prepare \\
+  --proposal-id FPR-<proposal-id> \\
+  --repo /path/to/skill-repository \\
+  --skill-path . \\
+  --source-scope user \\
+  --accept-proposal \\
+  --accepted-by "authorized-user" \\
+  --editing-mode in_place \\
+  --acknowledge-live-checkout
+```
+
+For a project Skill, use its parent repository and exact `.agents/skills/<skill-id>` path. This command switches the current checkout to the new candidate branch; the files are unchanged until you edit them. After evaluation succeeds, commit **only the authorized Skill path** in exactly one commit:
+
+```bash
+# Project Skill:
+git -C /path/to/project add -- .agents/skills/example-skill
+git -C /path/to/project commit -m "Evolve example-skill"
+
+# Standalone Skill repository:
+git -C /path/to/skill-repository add -- .
+git -C /path/to/skill-repository commit -m "Evolve skill"
+```
+
+In-place approval rejects a dirty tree, changes outside the authorized Skill path, or more than one candidate commit. That single commit keeps the release atomic and makes rollback a complete revert.
 
 Inspect the candidate:
 
@@ -135,7 +163,7 @@ python scripts/evolution_candidate.py approve \
   --allowed-root /path/to/approved/repository-root
 ```
 
-The approval binds candidate hash, repository, destination, base commit/branch, and allowed roots. Review the printed approval record. Any candidate or source change invalidates the approval.
+The approval binds candidate hash, repository, destination, base commit/branch, and allowed roots. In-place approval also binds the candidate commit. Review the printed approval record. Any candidate or source change invalidates the approval.
 
 ## 8. Release and rollback
 
@@ -144,7 +172,7 @@ python scripts/evolution_candidate.py release --proposal-id FPR-<proposal-id>
 python scripts/evolution_candidate.py rollback --release-id REL-<release-id>
 ```
 
-Release creates a Git commit and fast-forwards the original local branch after rechecking the exact approval, clean repository state, destination, and hashes. It does **not** automatically push to a remote. Use your repository's normal reviewed push/PR process if remote publication is required. Rollback creates a guarded Git revert and refuses to overwrite subsequent changes; it also does not push remotely.
+In Worktree mode, release creates a Git release commit and fast-forwards the original local branch after rechecking the exact approval, clean repository state, destination, and hashes. In in-place mode, release fast-forwards the original branch to the already-approved, single candidate commit, but only when the original branch still points to the recorded baseline. It does **not** automatically push to a remote. Use your repository's normal reviewed push/PR process if remote publication is required. Rollback creates a guarded Git revert and refuses to overwrite subsequent changes; it also does not push remotely.
 
 ## 9. Observe outcomes and start the next cycle
 
@@ -159,10 +187,11 @@ After a real use, submit a new Observation with `evolution_intake.py`, linking t
 | Diagnoses | `workspace/evolution/diagnoses/<skill-id>.jsonl` |
 | Proposals | `workspace/evolution/proposals/<proposal-id>.json` |
 | Candidates / evaluations / approvals | `workspace/evolution/candidates/<proposal-id>/` |
+| Registered Git Skill sources and lifecycle events | `workspace/evolution/registry/skill-sources.json`, `events.jsonl` |
 | Releases | `workspace/evolution/releases/<release-id>.json` |
 
 These are Evolution-owned records and remain separate from legacy Factory `workspace/feedback` and `workspace/analysis` stores.
 
 ## Stop conditions
 
-Stop and request review if Skill identity or ownership is unclear, evidence contains secrets/private data, the live baseline changed, the repository is dirty, a path crosses a symlink or allowed-root boundary, the candidate changes the Skill's mission, static checks fail, or approval no longer matches the candidate hash. Never force-push, force-reset, or bypass approval.
+Stop and request review if Skill identity or ownership is unclear, evidence contains secrets/private data, the live baseline changed, the repository is dirty, a path crosses a symlink or allowed-root boundary, the candidate changes the Skill's mission, static checks fail, or approval no longer matches the candidate hash. For in-place mode, also stop when a live Agent may read the checkout, changes extend beyond the Skill path, or the candidate is not exactly one commit. Never force-push, force-reset, or bypass approval.
