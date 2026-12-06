@@ -1,8 +1,21 @@
 #!/usr/bin/env python3
 """Verify and install Skill Evolution directly from source or a generated ZIP package."""
-import argparse, hashlib, json, shutil
+import argparse, hashlib, json, shutil, sys
 from pathlib import Path
+sys.dont_write_bytecode=True
 from common import has_symlink_component
+
+RUNTIME_DIRS={"__pycache__","workspace","logs","cache","tmp","temp",".pytest_cache",".mypy_cache",".ruff_cache",".venv","venv"}
+
+def _is_runtime_artifact(path,root):
+    rel=path.relative_to(root)
+    return any(part in RUNTIME_DIRS for part in rel.parts) or path.suffix.lower() in {".pyc",".pyo"}
+
+def _package_files(root):
+    return [p for p in root.rglob("*") if p.is_file() and p.name!="PACKAGE-MANIFEST.json" and not _is_runtime_artifact(p,root)]
+
+def _ignore_runtime_artifacts(directory,names):
+    return [name for name in names if name in RUNTIME_DIRS or name.endswith((".pyc",".pyo"))]
 
 REQUIRED_SCRIPTS=("evolution_intake.py","evolution_triage.py","evolution_diagnose.py","evolution_proposal.py",
 "evolution_candidate.py","install_skill_evolution.py","migrate_evolution_workspace.py","common.py","git_ops.py",
@@ -18,7 +31,8 @@ def _source_manifest(root):
     files=[]
     for p in sorted(root.rglob("*")):
         if p.is_symlink(): raise ValueError("Skill source contains a symlink: "+str(p))
-        if p.is_file() and p.name!="PACKAGE-MANIFEST.json":
+    for p in sorted(_package_files(root)):
+        if p.is_file():
             files.append({"path":p.relative_to(root).as_posix(),"sha256":digest(p)})
     return {"schema_version":"1.0","package_id":"skill-evolution","package_version":"source-tree","entrypoint":"SKILL.md","files":files}
 
@@ -45,7 +59,7 @@ def verify_package(source):
         if has_symlink_component(p) or not p.is_file() or digest(p)!=item.get("sha256"):
             raise ValueError("Package file missing, unsafe, or hash-mismatched: "+rel)
         expected[Path(rel).as_posix()]=True
-    actual={p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.name!="PACKAGE-MANIFEST.json"}
+    actual={p.relative_to(root).as_posix() for p in _package_files(root)}
     required=["SKILL.md","USER_GUIDE.md"]+["scripts/"+x for x in REQUIRED_SCRIPTS]
     if actual!=set(expected) or any(not (root/x).is_file() for x in required):
         raise ValueError("Evolution source inventory or required files are invalid")
@@ -59,7 +73,7 @@ def install_package(source,skills_root):
     if has_symlink_component(dest) or dest.exists(): raise ValueError("Destination already exists or is unsafe; refusing to overwrite: "+str(dest))
     root.mkdir(parents=True,exist_ok=True)
     try:
-        shutil.copytree(package,dest)
+        shutil.copytree(package,dest,ignore=_ignore_runtime_artifacts)
         if not (dest/"PACKAGE-MANIFEST.json").exists():
             (dest/"PACKAGE-MANIFEST.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         verify_package(dest)
