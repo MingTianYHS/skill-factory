@@ -6,16 +6,16 @@ Evidence Triage is a deterministic gate between observation intake and root-caus
 
 ```bash
 # Triage every observation for one Skill
-python scripts/flywheel_triage.py --skill-id example-skill
+python scripts/evolution_triage.py --skill-id example-skill
 
 # Triage one observation from that Skill's JSONL stream
-python scripts/flywheel_triage.py --skill-id example-skill --observation-id OBS-0123456789ab
+python scripts/evolution_triage.py --skill-id example-skill --observation-id OBS-0123456789ab
 
-# Explicit input path, still constrained to workspace/flywheel/observations
-python scripts/flywheel_triage.py --input workspace/flywheel/observations/example-skill.jsonl
+# Explicit input path, still constrained to workspace/evolution/observations
+python scripts/evolution_triage.py --input workspace/evolution/observations/example-skill.jsonl
 ```
 
-Results append to `workspace/flywheel/triage/<skill-id>.jsonl`. Malformed rows without a usable identity are written to `intake-errors.jsonl`. Input and output paths are checked against their respective Flywheel directories and symlink traversal is rejected.
+Results append to `workspace/evolution/triage/<skill-id>.jsonl`. Malformed rows without a usable identity are written to `intake-errors.jsonl`. Input and output paths are checked against their respective Evolution directories and symlink traversal is rejected.
 
 ## Decisions
 
