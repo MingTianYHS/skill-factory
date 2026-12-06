@@ -307,7 +307,7 @@ class GitReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td) / "skill-repo"
             destination = self.make_repo(root)
-            (root / ".gitignore").write_text("workspace/\\n", encoding="utf-8")
+            (root / ".gitignore").write_text("workspace/\n", encoding="utf-8")
             run_git(root, ["add", ".gitignore"])
             run_git(root, ["commit", "-m", "ignore runtime"])
             runtime = root / "workspace"
@@ -317,7 +317,7 @@ class GitReleaseTests(unittest.TestCase):
             workspace = Path(td) / "factory-workspace"
             candidate = workspace / "candidate"
             candidate.mkdir(parents=True)
-            (candidate / "SKILL.md").write_text("new skill text\\n", encoding="utf-8")
+            (candidate / "SKILL.md").write_text("new skill text\n", encoding="utf-8")
             (candidate / ".gitignore").write_text((root / ".gitignore").read_text(encoding="utf-8"), encoding="utf-8")
             digest = sha256_tree(candidate, exclude_runtime_data=True)
             manifest = file_manifest(candidate, exclude_runtime_data=True)
@@ -348,7 +348,7 @@ class GitReleaseTests(unittest.TestCase):
             workspace = Path(td) / "factory-workspace"
             candidate = workspace / "candidate"
             candidate.mkdir(parents=True)
-            (candidate / "SKILL.md").write_text("candidate\\n", encoding="utf-8")
+            (candidate / "SKILL.md").write_text("candidate\n", encoding="utf-8")
             digest = sha256_tree(candidate)
             manifest = file_manifest(candidate)
             approval = approve_candidate(

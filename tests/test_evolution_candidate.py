@@ -31,7 +31,7 @@ class FlywheelCandidateTests(unittest.TestCase):
             subprocess.run(["git", "init", str(repo)], check=True, capture_output=True)
             run_git(repo, ["config", "user.email", "test@example.invalid"])
             run_git(repo, ["config", "user.name", "Flywheel Test"])
-            (repo / "SKILL.md").write_text("---\\nname: Demo\\n---\\n# Demo\\n", encoding="utf-8")
+            (repo / "SKILL.md").write_text("---\nname: Demo\n---\n# Demo\n", encoding="utf-8")
             run_git(repo, ["add", "SKILL.md"])
             run_git(repo, ["commit", "-m", "baseline"])
             baseline = run_git(repo, ["rev-parse", "HEAD"]).stdout.strip()
@@ -267,7 +267,7 @@ class FlywheelCandidateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo, workspace, proposal_path, proposal_id, baseline, base_branch = self._create_in_place_fixture(root)
-            (repo / ".gitignore").write_text("*.local-only\\n", encoding="utf-8")
+            (repo / ".gitignore").write_text("*.local-only\n", encoding="utf-8")
             run_git(repo, ["add", ".gitignore"])
             run_git(repo, ["commit", "-m", "add ignore rule"])
             baseline = run_git(repo, ["rev-parse", "HEAD"]).stdout.strip()
@@ -292,7 +292,7 @@ class FlywheelCandidateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo, workspace, proposal_path, proposal_id, baseline, base_branch = self._create_in_place_fixture(root)
-            (repo / ".gitignore").write_text("workspace/\\n", encoding="utf-8")
+            (repo / ".gitignore").write_text("workspace/\n", encoding="utf-8")
             run_git(repo, ["add", ".gitignore"])
             run_git(repo, ["commit", "-m", "ignore runtime workspace"])
             baseline = run_git(repo, ["rev-parse", "HEAD"]).stdout.strip()
@@ -321,7 +321,7 @@ class FlywheelCandidateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "non-git-skill"
             root.mkdir()
-            (root / "SKILL.md").write_text("---\\nname: demo\\ndescription: test\\n---\\n", encoding="utf-8")
+            (root / "SKILL.md").write_text("---\nname: demo\ndescription: test\n---\n", encoding="utf-8")
             workspace = Path(tmp) / "workspace" / "evolution"
             proposals = workspace / "proposals"
             proposals.mkdir(parents=True)
