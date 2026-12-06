@@ -22,8 +22,8 @@ class FlywheelPackagingTests(unittest.TestCase):
                 path.write_text("{}", encoding="utf-8")
             (root / "docs").mkdir()
             (root / "docs" / "FEEDBACK_FLYWHEEL_USER_GUIDE.md").write_text("# Guide\n", encoding="utf-8")
-            output = Path(tmp) / "dist" / "skill-feedback-flywheel"
-            archive = Path(tmp) / "dist" / "skill-feedback-flywheel.zip"
+            output = root / "dist" / "skill-feedback-flywheel"
+            archive = root / "dist" / "skill-feedback-flywheel.zip"
             result = builder.build_package(root, output, archive)
             self.assertTrue(archive.is_file())
             verified, manifest = installer.verify_package(output)
