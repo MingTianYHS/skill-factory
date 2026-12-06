@@ -62,7 +62,20 @@ Legend: **Creator**, **Feedback Flywheel**, **Reusable low-level tooling**, **Fa
 | `workspace/registry/` | Existing identity/audit records; migration TBD | Do not duplicate or relocate until data ownership and compatibility are tested. |
 | `workspace/factory/` | Factory-only | Protected Factory candidates, approvals, backups, and lifecycle records. |
 
-## 5. Design risks before extraction
+## 5. Feedback evidence-source status
+
+| Evidence source | Available today | Acquisition | Boundary |
+|---|---|---|---|
+| User feedback | Yes, when reported | Explicit user input | Does not independently prove root cause |
+| User-supplied run evidence | Yes, when supplied | User provides redacted excerpt/context | Covers only the supplied run/material |
+| Git/repository state | On demand, with access | Explicit inspection | Does not show user satisfaction or unobserved runs |
+| Tests/evaluations | When executed | Deliberate test run | Covers only represented fixtures/assertions |
+| Human review | When performed | Reviewer inspection | Qualitative; not a runtime execution trace |
+| Passive DSH runtime telemetry | Not verified | No current automatic source established | Do not claim or depend on it |
+
+`schemas/flywheel-observation.schema.json` defines the normalized privacy-minimized observation record. Existing `scripts/record_feedback.py` remains a legacy feedback recorder with its own required version/run identifiers and `workspace/feedback/feedback.jsonl` destination; it is not proof of a live runtime collector and is not yet the canonical standalone Flywheel intake implementation.
+
+## 6. Design risks before extraction
 
 1. **Legacy storage ownership:** current Workspace paths are centralized. This does not mean the new Skills should share a business Workspace; migration must preserve old records and define new ownership deliberately.
 2. **Independent package operation:** neither package may rely on the other's directory or undeclared sibling imports.
