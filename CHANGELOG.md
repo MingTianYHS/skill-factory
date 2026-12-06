@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Allow Feedback Intake to inspect an external Skill only when the user explicitly supplies its allowed root, enabling the packaged Flywheel to operate on separately installed Skills.
+
+
 - Add self-contained Feedback Flywheel package assembly, SHA-256 manifest verification, ZIP output, and non-overwriting installer with packaging tests.
 
 
