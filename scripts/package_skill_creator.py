@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGE_ID = "skill-creator"
 REQUIRED_FILES = ("SKILL.md", "references/architecture-decision.md", "references/create.md",
                   "references/skill-architecture-standard.md", "schemas/skill-handoff.schema.json",
-                  "scripts/install_skill_creator.py")
+                  "scripts/install_skill_creator.py", "scripts/validate_handoff.py")
 
 RUNTIME_DIRS={"__pycache__","workspace","logs","cache","tmp","temp",".pytest_cache",".mypy_cache",".ruff_cache",".venv","venv"}
 
