@@ -60,7 +60,13 @@ Creator does not own routine feedback collection, ongoing outcome observation, o
 
 The Flywheel is not an unrestricted auto-rewriter. It does not self-approve, silently publish, or treat every failed run as a defect in the Skill.
 
-## 5. Minimal Skill Handoff contract
+## 5. Feedback evidence availability and intake
+
+The current codebase does not establish passive DSH runtime telemetry. The Flywheel's initial real-world input is therefore explicit user feedback and user-supplied, redacted run evidence. Repository/Git state can be inspected on demand when access is available; it describes source state, not user outcomes. Tests and evaluations produce evidence only for the fixtures and assertions actually run. Human review is a separate qualitative evidence class. A future runtime integration is a separate capability requiring a documented event contract, authorization, retention rules, and security/privacy review; it must not be implied by the existing `runtime` source enum.
+
+Use `schemas/flywheel-observation.schema.json` as the normalized, privacy-minimized observation contract. Unknown version/run identifiers remain unknown rather than being invented. Store references to evidence artifacts, not raw conversations or private payloads. User satisfaction, expected outcomes, business context, and permission to inspect or change are user-provided facts, not inferable telemetry.
+
+## 6. Minimal Skill Handoff contract
 
 Handoff is an optional, versioned description of the delivered Skill, not a shared database or permission grant. The initial schema is `schemas/skill-handoff.schema.json`.
 
