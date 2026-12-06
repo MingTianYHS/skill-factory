@@ -53,4 +53,4 @@
 - Factory self-maintenance remains a third, privileged concern and is not the user-Skill Feedback Flywheel.
 - Existing v2.1.0 Git-Native safety invariants remain unchanged.
 
-See `docs/plans/creator-improver-separation.md` for the responsibility model, handoff contract, migration plan, and acceptance gates.
+See `docs/plans/creator-feedback-flywheel-architecture.md` for the responsibility model, handoff contract, migration plan, and acceptance gates.
