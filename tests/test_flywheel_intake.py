@@ -75,7 +75,7 @@ class FlywheelIntakeTests(unittest.TestCase):
             root = Path(tmp)
             skill = root / "external-skill"
             skill.mkdir()
-            (skill / "SKILL.md").write_text("---\\nname: External\\nid: external\\n---\\n", encoding="utf-8")
+            (skill / "SKILL.md").write_text("---\nname: External\nid: external\n---\n", encoding="utf-8")
             from types import SimpleNamespace
             with patch.object(intake.subprocess, "run", side_effect=[
                 SimpleNamespace(stdout=str(root)),
