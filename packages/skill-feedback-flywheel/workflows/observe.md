@@ -30,7 +30,7 @@ python scripts/flywheel_intake.py --report "最终结果遗漏检查步骤" --sk
 echo "输出不符合预期" | python scripts/flywheel_intake.py --skill-id example-skill
 ```
 
-A Skill path may be supplied with `--skill-path`. It must be an existing directory inside the repository root, contain a regular `SKILL.md`, and not traverse symlinks. The CLI reads frontmatter and Git state only. A clean repository HEAD may be recorded as the inspection baseline; if the repository is dirty, the baseline hash is left null. Identity is never guessed: provide `--skill-id` or an explicit `id`/`skill_id` frontmatter field.
+A Skill path may be supplied with `--skill-path`. By default it must be inside the Factory/package root. To inspect an external Skill, supply `--allowed-root` explicitly; the path must be inside that root, contain a regular `SKILL.md`, and not traverse symlinks. The CLI reads frontmatter and Git state only. A clean repository HEAD may be recorded as the inspection baseline; if the repository is dirty, the baseline hash is left null. Identity is never guessed: provide `--skill-id` or an explicit `id`/`skill_id` frontmatter field.
 
 Unknown version/run IDs remain null. Classification is a small keyword heuristic; uncertain reports remain `unclassified`. This is not root-cause analysis. The CLI stores observations in `workspace/flywheel/observations/<skill-id>.jsonl`, separate from legacy Factory `workspace/feedback/feedback.jsonl`, and does not modify Skill source.
 
