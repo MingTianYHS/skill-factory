@@ -60,7 +60,7 @@ Use the user-initiated CLI to record a concise report:
 python scripts/flywheel_intake.py --report "结果遗漏了最后的检查" --skill-id example-skill
 ```
 
-Use `--expected`, `--actual`, `--evidence-ref`, `--version-id`, and `--run-id` when known. Alternatively, provide `--skill-path` for bounded read-only frontmatter/Git inspection or pipe a report through stdin. Unknown identity is not guessed; unknown version/run values remain null. The CLI uses limited keyword classification, conservative redaction, and Flywheel-specific JSONL storage. It does not read DSH runtime logs, invoke an LLM, diagnose root cause, modify Skill source, or authorize proposals/releases. Redaction is not comprehensive DLP; submit only short, already-redacted summaries.
+Use `--expected`, `--actual`, `--evidence-ref`, `--version-id`, and `--run-id` when known. Alternatively, provide `--skill-path` with an explicit `--allowed-root` for bounded read-only frontmatter/Git inspection of an external Skill, or pipe a report through stdin. Unknown identity is not guessed; unknown version/run values remain null. The CLI uses limited keyword classification, conservative redaction, and Flywheel-specific JSONL storage. It does not read DSH runtime logs, invoke an LLM, diagnose root cause, modify Skill source, or authorize proposals/releases. Redaction is not comprehensive DLP; submit only short, already-redacted summaries.
 
 ## Evidence triage
 
