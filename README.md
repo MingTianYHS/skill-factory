@@ -86,6 +86,17 @@ python scripts/version_manager.py snapshot --skill-id <skill-id> --version-id v2
 
 ## Standalone Skill Feedback Flywheel (new staged workflow)
 
+Build and install the independently packaged Flywheel:
+
+```bash
+python scripts/package_feedback_flywheel.py
+# Extract dist/skill-feedback-flywheel.zip, then:
+python scripts/install_feedback_flywheel.py --source ./skill-feedback-flywheel
+```
+
+See [package/install instructions](packages/skill-feedback-flywheel/workflows/packaging.md) and the [complete operator guide](docs/FEEDBACK_FLYWHEEL_USER_GUIDE.md).
+
+
 The new Flywheel uses its own Observation, Triage, Diagnosis, Proposal, Candidate, Evaluation, Approval, Release, and Outcome records under `workspace/flywheel/`. It does not reuse the legacy Factory `workspace/feedback/` stream and does not assume passive DSH telemetry.
 
 Start with the [complete end-to-end operator guide](docs/FEEDBACK_FLYWHEEL_USER_GUIDE.md). The basic sequence is:
