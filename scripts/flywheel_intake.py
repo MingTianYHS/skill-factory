@@ -95,6 +95,18 @@ def validate_observation(record):
     }
     if record["capture_mode"] not in expected_modes[record["source_type"]]:
         raise ValueError("capture_mode conflicts with source_type")
+    for key in ("observed_at", "recorded_at"):
+        value = record.get(key)
+        if key == "observed_at" and value is None:
+            continue
+        if not isinstance(value, str):
+            raise ValueError("Invalid " + key)
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("Invalid date-time: " + key) from exc
+        if parsed.tzinfo is None:
+            raise ValueError("Date-time must include a timezone: " + key)
     for key, limit in (("summary", 500), ("expected_behavior", 500), ("actual_behavior", 500), ("notes", 500), ("source_reference", 500)):
         value = record.get(key)
         if value is not None and (not isinstance(value, str) or len(value) > limit):
@@ -224,6 +236,8 @@ def main(argv=None):
         if not is_within(output_root, ROOT / "workspace" / "flywheel"):
             raise ValueError("Output must remain inside repository workspace/flywheel")
         destination = output_root / (record["skill_id"] + ".jsonl")
+        if has_symlink_component(destination):
+            raise ValueError("Observation output file or an ancestor is a symlink")
         append_jsonl(destination, record)
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
