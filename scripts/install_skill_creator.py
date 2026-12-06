@@ -16,7 +16,10 @@ def digest(path):
 
 
 def verify_package(source):
-    root = Path(source).expanduser().resolve(strict=True)
+    raw_root = Path(source).expanduser()
+    if any(part.is_symlink() for part in [raw_root, *raw_root.parents]):
+        raise ValueError("Package source path contains a symlink")
+    root = raw_root.resolve(strict=True)
     if not root.is_dir() or root.is_symlink():
         raise ValueError("Package source is not a safe directory")
     manifest_path = root / "PACKAGE-MANIFEST.json"
@@ -46,6 +49,8 @@ def verify_package(source):
 def install_package(source, skills_root):
     package, manifest = verify_package(source)
     root = Path(skills_root).expanduser().absolute()
+    if any(part.is_symlink() for part in [root, *root.parents]):
+        raise ValueError("Skills root contains a symlink")
     destination = root / "skill-creator"
     if destination.exists() or destination.is_symlink():
         raise ValueError("Destination already exists or is unsafe; refusing to overwrite")
