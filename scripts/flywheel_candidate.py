@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from common import has_symlink_component, is_within, iter_skill_files, safe_component, sha256_tree, utc_now, write_json
+from common import has_symlink_component, is_within, iter_skill_files, safe_component, sensitive_skill_files, sha256_tree, utc_now, write_json
 from git_ops import (
     GitError, create_worktree, discover_repo, get_status, require_clean,
     resolve_managed_path, run_git,
@@ -163,6 +163,9 @@ def validate_candidate_tree(content):
     for item in iter_skill_files(content):
         if any(part in forbidden_runtime_dirs for part in item.relative_to(content).parts):
             raise ValueError(f"Runtime/workspace data must not enter a Skill candidate: {item.relative_to(content)}")
+    sensitive = sensitive_skill_files(content)
+    if sensitive:
+        raise ValueError("Credential-like paths are prohibited in a Skill candidate: " + ", ".join(sensitive))
 
 
 def inspect_candidate(proposal_id):
