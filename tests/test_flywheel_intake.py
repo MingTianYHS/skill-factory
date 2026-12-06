@@ -65,6 +65,22 @@ class FlywheelIntakeTests(unittest.TestCase):
             self.assertEqual(stored["skill_id"], "example")
             self.assertEqual(before, (skill / "SKILL.md").read_bytes())
 
+    def test_explicit_allowed_root_supports_external_skill_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = root / "external-skill"
+            skill.mkdir()
+            (skill / "SKILL.md").write_text("---\\nname: External\\nid: external\\n---\\n", encoding="utf-8")
+            from types import SimpleNamespace
+            with patch.object(intake.subprocess, "run", side_effect=[
+                SimpleNamespace(stdout=str(root)),
+                SimpleNamespace(stdout=""),
+                SimpleNamespace(stdout="b" * 40),
+            ]):
+                context = intake.inspect_skill(skill, root)
+            self.assertEqual(context["skill_id"], "external")
+            self.assertEqual(context["baseline_hash"], "b" * 40)
+
     def test_path_boundary_rejects_outside_repo(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"
