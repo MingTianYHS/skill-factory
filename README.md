@@ -1,8 +1,8 @@
-# Skill Factory 2.1.0 — Git-Native Skill lifecycle engineering system
+# Skill Factory 2.2.0 — Skill Creator and Skill Evolution
 
 Skill Factory is a Skill package operated primarily through DSH, with deterministic local Python tooling. It manages Skills stored in ordinary user-level and project-level `.agents/skills` directories. It is not a DSH plugin and does not modify the DSH runtime.
 
-> **v2.1.0 development branch:** this branch builds on the v2.0.1 repository baseline. Git is the source-history authority for Git-managed Skills and Factory releases; Workspace remains local runtime state. See [Git-Native lifecycle guide](docs/GIT_NATIVE_V2.1.0.md) and [implementation plan](docs/plans/v2.1.0-git-native-plan.md). This is not yet a production release; follow the manual Windows + DSH acceptance gate before deployment.
+> **v2.2.0 merged development baseline:** the 2.1.0 Git-native foundation and 2.2.0 standalone Creator/Evolution architecture are merged into `main`. Git is the source-history authority for Git-managed Skills and Factory releases; Workspace remains local runtime state. This is not yet a production release: L3 Agent-behavior testing and L4 Windows + DSH acceptance remain release gates.
 
 ## Product principles
 
@@ -100,7 +100,15 @@ python skills/skill-creator/scripts/install_skill_creator.py --source skills/ski
 python skills/skill-evolution/scripts/install_skill_evolution.py --source skills/skill-evolution
 ```
 
-Both installers verify the source inventory, reject symlinks, create a manifest in the installed copy, and refuse to overwrite an existing Skill. The default destination is ~/.agents/skills; add --skills-root to select another root. Refresh/reopen DSH and confirm each Skill is visible.
+Both installers verify the source inventory, reject symlinks, create a manifest in the installed copy, and refuse to overwrite an existing Skill. The Evolution installer also requires the whole-tree inventory engine used by candidate preparation. The default destination is ~/.agents/skills; add --skills-root to select another root. Refresh/reopen DSH and confirm each Skill is visible.
+
+Creator Handoff records are validated by the bundled schema consumer:
+
+```bash
+python skills/skill-creator/scripts/validate_handoff.py --handoff /path/to/handoff.json
+```
+
+The validator loads the Creator package's own `schemas/skill-handoff.schema.json`; it does not grant permissions or independently verify the delivered Skill.
 
 ### Optional ZIP distribution
 
