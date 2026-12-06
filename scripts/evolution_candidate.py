@@ -496,7 +496,8 @@ def main(argv=None):
         if args.command == "prepare":
             result = prepare_candidate(proposal_id=args.proposal_id, repository=args.repo,
                                        skill_path=args.skill_path, source_scope=args.source_scope,
-                                       accepted_by=args.accepted_by)
+                                       accepted_by=args.accepted_by, editing_mode=args.editing_mode,
+                                       acknowledge_live_checkout=args.acknowledge_live_checkout)
         elif args.command == "inspect":
             result = inspect_candidate(args.proposal_id)
         elif args.command == "evaluate":
