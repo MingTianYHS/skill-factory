@@ -22,7 +22,7 @@ def create_candidate(*, name, description, scope, project_root=None,
         raise ValueError("Description must be a single line of at most 1024 characters")
     slug = safe_id(name)
     if scope == "user":
-        destination_root = Path.home() / ".agents" / "skills"
+        destination_root = Path.home().resolve() / ".agents" / "skills"
     else:
         if not project_root:
             raise ValueError("project_root is required for project scope")
@@ -40,7 +40,7 @@ def create_candidate(*, name, description, scope, project_root=None,
         raise ValueError("Candidate staging root contains a symlink")
     candidate_root = candidate_root.resolve()
     candidate = candidate_root / slug
-    if _overlaps(candidate, destination):
+    if _overlaps(candidate, destination) or destination_root.resolve() in candidate.parents:
         raise ValueError("Candidate staging path must be separate from the final Skill destination")
     if candidate.exists():
         raise FileExistsError(f"Candidate already exists; refusing to overwrite: {candidate}")

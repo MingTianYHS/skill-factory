@@ -75,5 +75,21 @@ class CreateSkillCandidateTests(unittest.TestCase):
                 )
 
 
+
+    def test_custom_staging_root_inside_install_tree_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            factory = self.make_factory(root)
+            home = root / "home"
+            install_root = home / ".agents" / "skills"
+            staging = install_root / "staging"
+            with patch("create_skill.Path.home", return_value=home):
+                with self.assertRaisesRegex(ValueError, "separate from the final"):
+                    create_candidate(
+                        name="demo", description="A test Skill.",
+                        scope="user", factory_root=factory, output_root=staging,
+                    )
+            self.assertFalse(staging.exists())
+
 if __name__ == "__main__":
     unittest.main()
