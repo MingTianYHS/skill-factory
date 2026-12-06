@@ -263,10 +263,11 @@ def inspect_candidate(proposal_id):
         "untracked": run_git(repo, ["ls-files", "--others", "--exclude-standard"]).stdout.splitlines(),
         "candidate_content": str(content),
     }
+
 def evaluate_candidate(proposal_id, acceptance_evidence, regression_evidence):
     folder, record, path = load_candidate(proposal_id)
     content = Path(record["candidate_content"])
-    repo = Path(record["candidate_worktree"])
+    repo = Path(record["repository_root"]) if record.get("editing_mode") == "in_place" else Path(record["candidate_worktree"])
     if not content.is_dir() or has_symlink_component(content):
         raise ValueError("Candidate content path is missing or unsafe")
     acceptance_evidence = [x.strip() for x in acceptance_evidence if x.strip()]
@@ -294,8 +295,8 @@ def evaluate_candidate(proposal_id, acceptance_evidence, regression_evidence):
         "schema_version": "1.0", "evaluation_id": "FWE-" + proposal_id,
         "proposal_id": proposal_id, "skill_id": record["skill_id"],
         "candidate_hash": digest, "status": status, "checks": checks,
-        "acceptance_evidence": [x.strip() for x in acceptance_evidence if x.strip()],
-        "regression_evidence": [x.strip() for x in regression_evidence if x.strip()],
+        "acceptance_evidence": acceptance_evidence,
+        "regression_evidence": regression_evidence,
         "evidence_mode": "human_supplied_attestation",
         "limitations": [
             "The listed acceptance and regression evidence is supplied by the human operator and is not executed or independently verified by this CLI.",
@@ -313,9 +314,6 @@ def evaluate_candidate(proposal_id, acceptance_evidence, regression_evidence):
     if status == "passed":
         update_proposal(proposal, proposal_path, "evaluated", "operator", "Static validation passed and human evidence references recorded")
     return evaluation
-
-
-
 def approve_candidate(proposal_id, approved_by, allowed_roots):
     folder, record, path = load_candidate(proposal_id)
     proposal, proposal_path = load_proposal(proposal_id)
@@ -338,6 +336,9 @@ def approve_candidate(proposal_id, approved_by, allowed_roots):
         if status.head == record["base_commit"]:
             raise ValueError("Commit the evaluated Skill changes on the candidate branch before approval")
         run_git(repository, ["merge-base", "--is-ancestor", record["base_commit"], status.head])
+        commit_count = int(run_git(repository, ["rev-list", "--count", f"{record['base_commit']}..{status.head}"]).stdout.strip())
+        if commit_count != 1:
+            raise ValueError("In-place candidate must be sealed in exactly one commit so rollback can revert the complete change")
         changed = run_git(repository, ["diff", "--name-only", f"{record['base_commit']}..{status.head}"]).stdout.splitlines()
         prefix = record["target_relative_path"].rstrip("/") + "/"
         outside = [name for name in changed if record["target_relative_path"] != "." and name != record["target_relative_path"] and not name.startswith(prefix)]
@@ -451,6 +452,7 @@ def release_candidate(proposal_id):
     update_proposal(proposal, proposal_path, "released", approval.get("approved_by", "operator"), "Published approved exact candidate")
     register_source_event(record, "candidate_released", approval.get("approved_by", "operator"))
     return result
+
 def rollback_release(release_id):
     safe_component(release_id, "release id")
     release_path = WORKSPACE / "releases" / (release_id + ".json")
@@ -463,9 +465,14 @@ def rollback_release(release_id):
         proposal, proposal_path = load_proposal(proposal_id)
         if proposal.get("status") == "released":
             update_proposal(proposal, proposal_path, "closed", "operator", "Release was rolled back")
+        candidate_path = candidate_dir(proposal_id) / "candidate.json"
+        if candidate_path.is_file() and not candidate_path.is_symlink():
+            record = json.loads(candidate_path.read_text(encoding="utf-8"))
+            record["status"] = "rolled_back"
+            record["rolled_back_at"] = utc_now()
+            write_json(candidate_path, record)
+            register_source_event(record, "candidate_rolled_back", "operator")
     return result
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
