@@ -42,13 +42,13 @@ jobs:
       - name: Validate Skill Creator metadata
         run: python scripts/validate_skill.py --skill packages/skill-creator
       - name: Validate Skill Creator structure
-        run: python scripts/validate_structure.py --skill packages/skill-creator
+        run: python scripts/validate_structure.py --skill packages/skill-creator --distributable
       - name: Validate Skill Creator references
         run: python scripts/validate_references.py --skill packages/skill-creator
       - name: Validate Skill Evolution metadata
         run: python scripts/validate_skill.py --skill packages/skill-evolution
       - name: Validate Skill Evolution structure
-        run: python scripts/validate_structure.py --skill packages/skill-evolution
+        run: python scripts/validate_structure.py --skill packages/skill-evolution --distributable
       - name: Validate Skill Evolution references
         run: python scripts/validate_references.py --skill packages/skill-evolution
       - name: Parse Skill Handoff schema
@@ -65,7 +65,7 @@ jobs:
         run: python -c "import json; from pathlib import Path; json.loads(Path('schemas/evolution-triage.schema.json').read_text(encoding='utf-8'))"
 
   package:
-    name: Build standalone Skill Evolution package
+    name: Build Creator, Evolution, and Skill Suite packages
     needs: test
     runs-on: ubuntu-latest
     steps:
@@ -75,12 +75,16 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build package directory and ZIP
+      - name: Build standalone Creator package
+        run: python scripts/package_skill_creator.py
+      - name: Build standalone Evolution package
         run: python scripts/package_skill_evolution.py
+      - name: Build combined Skill Suite package
+        run: python scripts/package_skill_suite.py
       - name: Upload installable package
         uses: actions/upload-artifact@v4
         with:
-          name: skill-evolution-${{ github.sha }}
-          path: dist/skill-evolution.zip
+          name: skill-suite-${{ github.sha }}
+          path: |\n            dist/skill-creator.zip\n            dist/skill-evolution.zip\n            dist/skill-suite.zip
           if-no-files-found: error
           retention-days: 14
