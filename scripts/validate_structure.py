@@ -37,6 +37,9 @@ def main():
     if args.distributable:
         if (root / "workflows").exists():
             errors.append("Distributable Skills must use references/; workflows/ is not allowed in this repository profile")
+        for nested in root.rglob("*"):
+            if nested.is_symlink():
+                errors.append(f"Distributable Skill contains a symlink: {nested.relative_to(root)}")
         references = root / "references"
         if not references.is_dir() or not any(p.is_file() for p in references.rglob("*")):
             errors.append("Distributable Skills must contain non-empty references/")
