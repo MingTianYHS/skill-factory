@@ -1,13 +1,13 @@
 # Candidate, regression, approval, release, and rollback
 
-The Flywheel candidate lifecycle uses Git Worktrees and the repository's hash-bound Git release primitives. It is separate from the Factory's own self-maintenance lifecycle.
+The Evolution candidate lifecycle uses Git Worktrees and the repository's hash-bound Git release primitives. It is separate from the Factory's own self-maintenance lifecycle.
 
 ## 1. Accept a proposal and prepare an isolated candidate
 
 For a standalone user Skill repository:
 
 ```bash
-python scripts/flywheel_candidate.py prepare \
+python scripts/evolution_candidate.py prepare \
   --proposal-id FPR-0123456789ab \
   --repo /path/to/skill-repository \
   --skill-path . \
@@ -23,9 +23,9 @@ The source repository must be clean, non-detached, and at the exact Git commit r
 ## 2. Inspect and evaluate
 
 ```bash
-python scripts/flywheel_candidate.py inspect --proposal-id FPR-0123456789ab
+python scripts/evolution_candidate.py inspect --proposal-id FPR-0123456789ab
 
-python scripts/flywheel_candidate.py evaluate \
+python scripts/evolution_candidate.py evaluate \
   --proposal-id FPR-0123456789ab \
   --acceptance-evidence "Ran acceptance case A; expected final check observed" \
   --regression-evidence "Ran regression case B; previous behavior preserved"
@@ -36,7 +36,7 @@ Edit only the candidate Worktree. Evaluation runs metadata, structure, and local
 ## 3. Approve the exact candidate
 
 ```bash
-python scripts/flywheel_candidate.py approve \
+python scripts/evolution_candidate.py approve \
   --proposal-id FPR-0123456789ab \
   --approved-by "authorized-reviewer" \
   --allowed-root /path/to/approved/skills
@@ -47,9 +47,9 @@ Approval requires a passing evaluation for the exact current candidate hash and 
 ## 4. Publish and rollback
 
 ```bash
-python scripts/flywheel_candidate.py release --proposal-id FPR-0123456789ab
+python scripts/evolution_candidate.py release --proposal-id FPR-0123456789ab
 
-python scripts/flywheel_candidate.py rollback --release-id REL-0123456789ab
+python scripts/evolution_candidate.py rollback --release-id REL-0123456789ab
 ```
 
 Release rechecks repository cleanliness, branch/HEAD, candidate hash, destination, and approval, then promotes through the Git-native release path. Rollback creates a Git revert and refuses to overwrite later changes. Never force-push or force-reset.

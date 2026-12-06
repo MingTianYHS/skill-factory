@@ -5,7 +5,7 @@ Only a human-reviewed diagnosis marked `proposal_eligible: true` may seed a Skil
 ## Usage
 
 ```bash
-python scripts/flywheel_proposal.py \
+python scripts/evolution_proposal.py \
   --skill-id example-skill \
   --diagnosis-id DIA-0123456789ab \
   --title "Clarify final verification" \
@@ -19,6 +19,6 @@ python scripts/flywheel_proposal.py \
   --author "human-reviewer"
 ```
 
-The result is a `draft` with `approval: null`. It records the observation and diagnosis, reviewed evidence references, exact baseline hash, bounded change scope, measurable acceptance criteria, regression tests, risks, and rollback plan. It is stored in `workspace/flywheel/proposals/<proposal-id>.json`.
+The result is a `draft` with `approval: null`. It records the observation and diagnosis, reviewed evidence references, exact baseline hash, bounded change scope, measurable acceptance criteria, regression tests, risks, and rollback plan. It is stored in `workspace/evolution/proposals/<proposal-id>.json`.
 
 Draft creation is not acceptance. The user must explicitly accept the proposal before Candidate work. This CLI does not create a Candidate, edit Skill source, approve, or release.

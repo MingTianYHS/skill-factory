@@ -17,7 +17,7 @@ Separate observed facts from hypotheses. Reproduce or inspect supplied evidence 
 Only observations whose latest triage result is `ready_for_diagnosis` may be diagnosed:
 
 ```bash
-python scripts/flywheel_diagnose.py \
+python scripts/evolution_diagnose.py \
   --skill-id example-skill \
   --observation-id OBS-0123456789ab \
   --cause skill_design \
@@ -34,7 +34,7 @@ Facts, hypotheses, evidence references, reviewer, and baseline are recorded sepa
 
 A diagnosis is eligible to seed a proposal only when the cause is `skill_design`, confidence is medium or high, at least one reviewed evidence reference exists, and a baseline hash is supplied. Other diagnoses remain useful records but cannot propose a Skill source change. An eligible diagnosis is not itself permission to edit or release.
 
-Records append to `workspace/flywheel/diagnoses/<skill-id>.jsonl`. No Skill source is changed.
+Records append to `workspace/evolution/diagnoses/<skill-id>.jsonl`. No Skill source is changed.
 
 ## Decision
 
