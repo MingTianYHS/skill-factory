@@ -112,14 +112,14 @@ The current repository HEAD must exactly match the proposal's baseline commit an
 An optional in-place mode edits the checked-out Skill directory on a newly created candidate branch. Use it only when no running Agent/DSH session may read the Skill during editing. It requires explicit acknowledgment:
 
 ```bash
-python scripts/evolution_candidate.py prepare \\
-  --proposal-id FPR-<proposal-id> \\
-  --repo /path/to/skill-repository \\
-  --skill-path . \\
-  --source-scope user \\
-  --accept-proposal \\
-  --accepted-by "authorized-user" \\
-  --editing-mode in_place \\
+python scripts/evolution_candidate.py prepare \
+  --proposal-id FPR-<proposal-id> \
+  --repo /path/to/skill-repository \
+  --skill-path . \
+  --source-scope user \
+  --accept-proposal \
+  --accepted-by "authorized-user" \
+  --editing-mode in_place \
   --acknowledge-live-checkout
 ```
 
