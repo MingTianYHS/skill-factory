@@ -11,13 +11,13 @@ You do not own ongoing monitoring, routine feedback triage, or iterative mainten
 
 ## Route and scope
 
-Load only the workflow needed:
-- New Skill request: `workflows/create.md`
-- Architecture and decomposition: `workflows/architecture-decision.md`
-- Candidate validation and review: `workflows/validate-and-review.md`
-- Initial delivery handoff: `workflows/handoff.md`
+Load only the reference needed:
+- New Skill request: `references/create.md`
+- Architecture and decomposition: `references/architecture-decision.md`
+- Candidate validation and review: `references/validate-and-review.md`
+- Initial delivery handoff: `references/handoff.md`
 
-If the user asks to diagnose or improve an existing Skill, route that ongoing maintenance task to Skill Feedback Flywheel. An existing Skill used only as a reference for a new, distinct package remains read-only input.
+If the user asks to diagnose or improve an existing Skill, route that ongoing maintenance task to Skill Evolution. An existing Skill used only as a reference for a new, distinct package remains read-only input.
 
 ## Non-negotiable rules
 
@@ -31,7 +31,7 @@ If the user asks to diagnose or improve an existing Skill, route that ongoing ma
 8. Do not claim static or fixture checks prove live Agent behavior.
 9. Never self-approve or auto-publish; approval binds the exact candidate and destination.
 10. Do not store secrets, credentials, or full private conversations.
-11. Do not assume a Feedback Flywheel is installed or automatically invoked after delivery.
+11. Do not assume Skill Evolution is installed or automatically invoked after delivery.
 
 ## Lifecycle
 
@@ -45,6 +45,6 @@ A Skill Handoff is compact, versioned metadata describing the delivered Skill's 
 
 Creator's work is complete after verified delivery and handoff (if requested). A future maintainer independently verifies the live source and obtains authorization before any change.
 
-## Current packaging status
+## Packaging
 
-This package entry point is a prototype. Standalone artifact packaging, install/upgrade behavior, and full lifecycle integration remain incomplete; do not claim production readiness.
+Skill Creator is independently specified but its standalone artifact builder and installer are implemented in the repository's distribution tooling. Do not claim an installable Creator artifact until the corresponding package build and installation checks pass.
