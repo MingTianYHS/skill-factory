@@ -24,6 +24,10 @@ class FlywheelIntakeTests(unittest.TestCase):
         self.assertIsNone(rec["run_id"])
         self.assertEqual(rec["evidence_completeness"], "insufficient")
 
+    def test_observed_at_requires_timezone_aware_datetime(self):
+        with self.assertRaisesRegex(ValueError, "timezone"):
+            intake.build_observation("report", skill_id="example", observed_at="2026-12-05T10:00:00")
+
     def test_secret_and_url_query_redaction(self):
         value = intake.redact_text("api_key=abc123 https://example.test/path?token=xyz&x=1")
         self.assertNotIn("abc123", value)
