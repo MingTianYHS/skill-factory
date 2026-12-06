@@ -1,7 +1,7 @@
 # Current capability inventory for Creator / Feedback Flywheel split
 
 **Snapshot ref:** `feature/git-native-v2.1.0` at `cc020f7aeaee7bb33e8ae5ea705e7f68980290e5`.  
-**Purpose:** classify current capabilities by business owner before moving implementation. This is an ownership map, not a claim that code has been extracted or packages are production-installable.
+**Purpose:** classify current capabilities by business owner and record implementation status. The Flywheel now has a self-contained package builder/installer for its manual-operation prototype; this is not a claim of production readiness or passive telemetry.
 
 Legend: **Creator**, **Feedback Flywheel**, **Reusable low-level tooling**, **Factory-only**, **Compatibility/transition**.
 
@@ -41,7 +41,7 @@ Legend: **Creator**, **Feedback Flywheel**, **Reusable low-level tooling**, **Fa
 | `scripts/candidate.py` | Reusable mechanism | Candidate mechanics; each caller owns its candidate purpose and business record. |
 | `scripts/evaluate_candidate.py`, `scripts/run_evaluations.py` | Reusable mechanism | Execution framework; caller defines test intent and acceptance. |
 | `scripts/validate_skill.py`, `scripts/validate_structure.py`, `scripts/validate_references.py` | Reusable low-level tooling | Deterministic validators. |
-| `scripts/flywheel_intake.py`, `scripts/flywheel_triage.py`, `scripts/flywheel_diagnose.py`, `scripts/flywheel_proposal.py`, `scripts/flywheel_candidate.py` | Feedback Flywheel | Canonical user-initiated intake, deterministic evidence gate, human-reviewed diagnosis, gated proposal, and Worktree lifecycle prototype. Runtime telemetry is not included. |
+| `scripts/flywheel_intake.py`, `scripts/flywheel_triage.py`, `scripts/flywheel_diagnose.py`, `scripts/flywheel_proposal.py`, `scripts/flywheel_candidate.py`, `scripts/package_feedback_flywheel.py`, `scripts/install_feedback_flywheel.py` | Feedback Flywheel | Canonical user-initiated intake, deterministic evidence gate, human-reviewed diagnosis, gated proposal, and Worktree lifecycle prototype. Runtime telemetry is not included. |
 | `scripts/record_feedback.py`, `scripts/analyze_feedback.py` | Feedback Flywheel business capability with reusable mechanics | Feedback records and analysis serve the continuing user-Skill loop. Factory subject handling remains isolated. |
 | `scripts/proposal_manager.py` | Feedback Flywheel | User-Skill diagnosis and improvement proposals; do not share proposal state with Creator by default. |
 | `scripts/check_external_changes.py`, `scripts/version_manager.py`, `scripts/compare_versions.py` | Feedback Flywheel with reusable mechanisms | Existing-source integrity and immutable baseline/version operations. |
