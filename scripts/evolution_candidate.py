@@ -405,6 +405,24 @@ def release_candidate(proposal_id):
     approval = json.loads(approval_path.read_text(encoding="utf-8"))
     if record.get("editing_mode") == "in_place":
         repository = Path(record["repository_root"])
+        destination = repository if record["target_relative_path"] == "." else repository.joinpath(*PurePosixPath(record["target_relative_path"]).parts)
+        if (
+            approval.get("approval_mode") != "in_place"
+            or approval.get("status") != "approved"
+            or approval.get("repository_root") != str(repository)
+            or approval.get("skill_id") != record["skill_id"]
+            or approval.get("candidate_id") != proposal_id
+            or approval.get("destination") != str(destination)
+            or approval.get("target_relative_path") != record["target_relative_path"]
+            or approval.get("base_commit") != record["base_commit"]
+            or approval.get("base_branch") != record["base_branch"]
+            or approval.get("candidate_branch") != record["candidate_branch"]
+            or approval.get("candidate_hash") != record["candidate_hash"]
+        ):
+            raise ValueError("In-place approval does not match this candidate identity, commit scope, or destination")
+        allowed_roots = [Path(x).resolve() for x in approval.get("allowed_roots", [])]
+        if not allowed_roots or not any(is_within(destination, root) for root in allowed_roots):
+            raise ValueError("Approved in-place destination is outside its recorded allowed roots")
         status = get_status(repository)
         if status.branch != approval.get("candidate_branch") or status.head != approval.get("candidate_commit"):
             raise ValueError("In-place candidate branch or commit changed after approval")
