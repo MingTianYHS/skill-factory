@@ -33,8 +33,11 @@ If a requested change materially changes the Skill's purpose, recommend creating
 3. Do not assume automatic telemetry, runtime hooks, or undocumented DSH APIs.
 4. A failed run is not automatically a Skill defect. Distinguish Skill design, user-input, external-tool, host/model execution, and unknown causes.
 5. Audit and diagnosis are read-only. Do not edit the active live checkout during diagnosis.
-6. Inspect all relevant architecture layers before deciding what to change. A valid diagnosis may result in a one-layer or multi-layer change.
-7. For Git-managed Skills, edit the actual tracked Skill files on a branch. Worktree mode is the default; in-place branch mode is opt-in and requires explicit acknowledgment because it changes the checked-out Skill directory. Never edit a checkout while a live Agent may be reading it.
+6. Inventory the complete Skill file tree before diagnosis, including custom/hidden directories, unknown extensions, and binary assets. Inspect every readable text file; give every inventory entry exactly one of change, no_change, needs_evidence, out_of_scope, or protected.
+7. Keep the user's primary improvement objective as the top priority for diagnosis and change ranking. Do not divert to internal tool cleanup while the requested outcome remains insufficiently diagnosed.
+8. Treat workspace/runtime/log/cache/temporary/secret/credential data as protected and exclude it from candidate manifests and releases. Resolve ignored source files explicitly; never silently omit or force-add them.
+9. For non-Git sources, allow read-only inventory/diagnosis, but never initialize Git without explicit user authorization.
+10. For Git-managed Skills, edit the actual tracked Skill files on a branch. Worktree mode is the default; in-place branch mode is opt-in and requires explicit acknowledgment because it changes the checked-out Skill directory. Never edit a checkout while a live Agent may be reading it.
 8. Define acceptance and regression tests before editing; preserve unrelated proven behavior.
 9. Prefer the smallest evidence-backed change and preserve the Skill's declared purpose.
 10. Never self-approve or auto-publish. Approval binds the exact candidate hash and destination.
@@ -59,8 +62,16 @@ The Git repository is the source of truth for Git-managed Skills. In Worktree mo
 
 A Creator Handoff is useful context, not a prerequisite. Verify the live source independently. Skill Evolution owns its own feedback, diagnosis, proposal, regression, release, and outcome records; it does not share Creator's business Workspace.
 
+## Whole-tree inspection
+
+Use scripts/evolution_inventory.py to inventory every regular file in the target Skill, including arbitrary/custom directories, hidden files, unknown extensions, and binary assets. The inventory records paths, sizes, hashes, content kind, Git state, and protected classifications without storing file contents. Store inventory artifacts in Evolution's own workspace, never in the target Skill.
+
+Read and assess every readable text file. Follow cross-file imports, local links, configuration, schema consumers, template/resource loading, script invocations, and tests. Binary assets are inventoried by metadata and hash unless a safe parser/renderer is available. Do not execute target scripts to inspect them.
+
+Every file must receive one disposition: change, no_change, needs_evidence, out_of_scope, or protected. Candidate and published manifests cover every non-protected file and are reconciled after release. Git-ignored non-protected files block candidate creation; no force-add is permitted.
+
 ## Current implementation and limits
 
-The repository provides user-initiated intake, evidence triage, human-reviewed diagnosis, bounded proposal drafting, same-repository Git Worktree and opt-in in-place branch candidate preparation, source registry events, regression evidence recording, hash-bound approval, Git-native release, and guarded rollback. These are explicit operations, not passive background monitoring.
+The repository provides user-initiated intake, evidence triage, human-reviewed diagnosis, bounded proposal drafting, whole-tree inventory, same-repository Git Worktree and opt-in in-place branch candidate preparation, source registry events, regression evidence recording, hash-bound approval, Git-native release, and guarded rollback. These are explicit operations, not passive background monitoring.
 
 Use the scripts and schemas distributed with this Skill. Runtime telemetry is not implemented or verified; human-supplied acceptance/regression evidence is not independently executed by the candidate CLI; and Windows + DSH end-to-end acceptance remains outstanding. Do not claim production readiness.
