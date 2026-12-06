@@ -53,6 +53,8 @@ def validate_observation(record):
     for key in ("observation_id", "skill_id", "summary"):
         if not isinstance(record[key], str) or not record[key].strip():
             issues.append(key + " must be a non-empty string")
+    if isinstance(record.get("skill_id"), str) and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", record["skill_id"]):
+        issues.append("invalid skill_id path component")
     for key, allowed in ENUMS.items():
         if not isinstance(record[key], str) or record[key] not in allowed:
             issues.append("invalid " + key)
