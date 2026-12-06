@@ -1,95 +1,85 @@
-# Current capability inventory for Creator / Improver split
+# Current capability inventory for Creator / Feedback Flywheel split
 
-**Snapshot ref:** `feature/git-native-v2.1.0` at `b50ef99286b731ff41ced8bd1a4229ab5ea69173`.
-**Purpose:** classify the current package before moving files. This is an ownership map, not a claim that the packages have already been split.
+**Snapshot ref:** `feature/git-native-v2.1.0` at `cc020f7aeaee7bb33e8ae5ea705e7f68980290e5`.  
+**Purpose:** classify current capabilities by business owner before moving implementation. This is an ownership map, not a claim that code has been extracted or packages are production-installable.
 
-Legend: **Creator**, **Improver**, **Shared**, **Factory-only**, **Compatibility/transition**.
+Legend: **Creator**, **Feedback Flywheel**, **Reusable low-level tooling**, **Factory-only**, **Compatibility/transition**.
 
 ## 1. User-facing entry point and workflows
 
 | Current path | Target owner | Notes |
 |---|---|---|
-| `SKILL.md` | Compatibility/transition | Current single entry point. Keep until two independent package entry points and install migration are tested. |
-| `workflows/create.md` | Creator | New Skill requirement discovery, architecture, drafting, validation, review. |
-| `workflows/architecture-decision.md` | Creator | New Skill decomposition decision. Reuse principles, but Creator owns the decision workflow. |
-| `workflows/optimize.md` | Improver | Existing Skill diagnosis and evidence-backed changes. |
-| `workflows/audit.md` | Improver | Audit is primarily an input to improvement; read-only and evidence-focused. |
-| `workflows/evaluate.md` | Shared | Generic evaluation protocol; each Skill supplies its own test intent and acceptance criteria. |
-| `workflows/discovery.md` | Shared | Read-only inventory and source identification. |
-| `workflows/import.md` | Shared | Safe import and baseline registration, not creation or improvement by itself. |
-| `workflows/feedback-maintain.md` | Split by responsibility | Feedback intake/analysis and release mechanics are shared; diagnosis and change proposal belong to Improver; Creator may use common release after creating a new package. |
-| `workflows/factory-self-improvement.md` | Factory-only | Privileged Factory maintenance. Must not be renamed or routed as user Skill improvement. |
+| Root `SKILL.md` | Compatibility/transition | Existing Factory entry point remains until package installation and upgrade semantics are tested. |
+| `workflows/create.md`, `workflows/architecture-decision.md` | Creator | Finite need discovery, architecture, authoring, validation, initial release, handoff. |
+| `workflows/optimize.md`, `workflows/audit.md` | Feedback Flywheel | Existing Skill inspection, diagnosis, bounded improvement; audit remains read-only. |
+| `workflows/evaluate.md` | Reusable low-level tooling / compatibility | Generic evaluation mechanics; acceptance criteria are owned by the caller. |
+| `workflows/discovery.md`, `workflows/import.md` | Reusable low-level tooling | Read-only identification and safe baseline registration. |
+| `workflows/feedback-maintain.md` | Compatibility/transition | Mixed legacy workflow becomes a router only; new user-Skill loop belongs to Flywheel, Factory maintenance stays separate. |
+| `workflows/factory-self-improvement.md` | Factory-only | Privileged Factory source maintenance; never route as user Skill evolution. |
 
 ## 2. References and policies
 
 | Current path | Target owner | Notes |
 |---|---|---|
-| `references/optimization-policy.md` | Improver | Minimal, evidence-backed change and preservation of known-good behavior. |
-| `references/quality-rubric.md` | Shared | Common quality dimensions; criteria may be specialized per task. |
-| `references/testing-methodology.md` | Shared | General test design principles. |
-| `references/testing-policy.md` | Shared | Evidence and execution boundaries. |
-| `references/trigger-design.md` | Creator + Improver | Creator authors triggers; Improver diagnoses and tests trigger regressions. Canonical source should be shared. |
-| `references/skill-decomposition.md` | Creator | Architecture/decomposition guidance. |
-| `references/skill-design-principles.md` | Creator | Design principles for new Skills; Improver may consult read-only. |
-| `references/skill-engineering-principles.md` | Shared | Cross-lifecycle engineering principles. |
-| `references/skill-structure-standards.md` | Shared | Common package format and validation rules. |
-| `references/progressive-disclosure.md` | Creator + Improver | Shared canonical guidance for modular instructions and references. |
-| `references/prompt-vs-script.md` | Creator + Improver | Shared canonical allocation guidance. |
-| `references/reference-management.md` | Shared | Reference hygiene and local-link rules. |
-| `references/security-policy.md` | Shared | Untrusted input, secrets, execution, and publication safety. |
-| `references/versioning-policy.md` | Shared | Version and release policy. |
+| `references/optimization-policy.md` | Feedback Flywheel | Evidence-backed minimal change and preservation of established behavior. |
+| `references/quality-rubric.md` | Reusable low-level guidance | Common quality dimensions; task-specific acceptance remains caller-owned. |
+| `references/testing-methodology.md`, `references/testing-policy.md` | Reusable low-level guidance | Test design and evidence classification. |
+| `references/trigger-design.md` | Creator + Flywheel | Creator authors triggers; Flywheel tests trigger regressions. Reuse as guidance, not shared business state. |
+| `references/skill-decomposition.md`, `references/skill-design-principles.md` | Creator | New-Skill architecture; Flywheel may consult read-only when diagnosing. |
+| `references/skill-engineering-principles.md`, `references/skill-structure-standards.md` | Reusable low-level guidance | Cross-cutting engineering conventions and package standards. |
+| `references/progressive-disclosure.md`, `references/prompt-vs-script.md` | Creator + Flywheel | Reusable design guidance; no runtime coupling implied. |
+| `references/reference-management.md`, `references/security-policy.md`, `references/versioning-policy.md` | Reusable low-level guidance | Common safety and maintenance constraints. |
 
 ## 3. Scripts and deterministic tooling
 
 | Current path | Target owner | Notes |
 |---|---|---|
-| `scripts/create_skill.py` | Creator | Scaffold only; semantic authoring remains Agent work. |
-| `scripts/analyze_complexity.py` | Creator | Architecture signal, not an automatic architecture generator. |
-| `scripts/discover_skills.py`, `scripts/dsh_roots.py` | Shared | Read-only discovery and root resolution. |
-| `scripts/import_skill.py` | Shared | Safe import/baseline registration. |
-| `scripts/registry.py` | Shared | Shared identity and record storage; verify schema compatibility before extraction. |
-| `scripts/common.py` | Shared | Hashing, traversal, validation primitives. |
-| `scripts/candidate.py` | Shared | Candidate mechanics; callers define whether candidate is new or an improvement. |
-| `scripts/evaluate_candidate.py`, `scripts/run_evaluations.py` | Shared | Execution framework; Creator and Improver define different test suites. |
-| `scripts/validate_skill.py`, `scripts/validate_structure.py`, `scripts/validate_references.py` | Shared | Deterministic validators. |
-| `scripts/record_feedback.py`, `scripts/analyze_feedback.py` | Shared | Evidence intake and aggregation; interpretation/diagnosis belongs to Improver. |
-| `scripts/proposal_manager.py` | Shared | Proposal records and state transitions. |
-| `scripts/check_external_changes.py`, `scripts/version_manager.py`, `scripts/compare_versions.py` | Shared | Existing-source integrity and immutable version operations, chiefly invoked by Improver. |
-| `scripts/release_manager.py`, `scripts/git_release.py`, `scripts/git_ops.py` | Shared | Approval, Git-native release, rollback, and safe Git primitives. |
-| `scripts/factory_cycle.py`, `scripts/factory_git_cycle.py` | Factory-only | Protected Factory code candidate/upgrade workflow. |
-| `scripts/git_manager.py`, `scripts/skills_git_manager.py`, `scripts/git_migration_check.py`, `scripts/migrate_manifest_v21.py` | Shared | Repository governance and migration. |
-| `scripts/install_global.py` | Compatibility/transition | Current single-package installer. Must be redesigned only after standalone package and upgrade semantics are specified. |
+| `scripts/create_skill.py`, `scripts/analyze_complexity.py` | Creator | Scaffolding and architecture signals only; semantic design remains Agent work. |
+| `scripts/discover_skills.py`, `scripts/dsh_roots.py`, `scripts/import_skill.py` | Reusable low-level tooling | Discovery, root resolution, safe import/baseline registration. |
+| `scripts/registry.py` | Reusable mechanism; storage ownership TBD | Do not infer a shared business Workspace from the current central registry. Storage boundaries require explicit design. |
+| `scripts/common.py` | Reusable low-level tooling | Hashing, traversal, validation primitives. |
+| `scripts/candidate.py` | Reusable mechanism | Candidate mechanics; each caller owns its candidate purpose and business record. |
+| `scripts/evaluate_candidate.py`, `scripts/run_evaluations.py` | Reusable mechanism | Execution framework; caller defines test intent and acceptance. |
+| `scripts/validate_skill.py`, `scripts/validate_structure.py`, `scripts/validate_references.py` | Reusable low-level tooling | Deterministic validators. |
+| `scripts/record_feedback.py`, `scripts/analyze_feedback.py` | Feedback Flywheel business capability with reusable mechanics | Feedback records and analysis serve the continuing user-Skill loop. Factory subject handling remains isolated. |
+| `scripts/proposal_manager.py` | Feedback Flywheel | User-Skill diagnosis and improvement proposals; do not share proposal state with Creator by default. |
+| `scripts/check_external_changes.py`, `scripts/version_manager.py`, `scripts/compare_versions.py` | Feedback Flywheel with reusable mechanisms | Existing-source integrity and immutable baseline/version operations. |
+| `scripts/release_manager.py`, `scripts/git_release.py`, `scripts/git_ops.py` | Reusable low-level tooling | Approval, Git-native release, rollback, safe Git primitives; callers own their business decisions. |
+| `scripts/factory_cycle.py`, `scripts/factory_git_cycle.py` | Factory-only | Protected Factory source candidate/upgrade workflow. |
+| `scripts/git_manager.py`, `scripts/skills_git_manager.py`, `scripts/git_migration_check.py`, `scripts/migrate_manifest_v21.py` | Reusable low-level tooling | Repository governance and explicit migration; not a shared Skill business workflow. |
+| `scripts/install_global.py` | Compatibility/transition | Current single-package installer. Rework only after each package's independent install/upgrade contract is specified. |
 
 ## 4. Data and schemas
 
 | Current path / data | Target owner | Notes |
 |---|---|---|
-| `schemas/skill.schema.json` | Shared | Canonical Skill metadata validation. |
-| `schemas/feedback.schema.json` | Shared | Preserve feedback compatibility. |
-| `schemas/proposal.schema.json` | Shared | Preserve proposal compatibility. |
-| `workspace/inventory/` | Shared | Discovery records; inspect path ownership before multi-package install. |
-| `workspace/managed/` | Shared | Existing managed Skill snapshots/candidates/releases must not be moved or reset by packaging. |
-| `workspace/feedback/`, `workspace/analysis/` | Shared | Common evidence and proposal history. |
-| `workspace/registry/` | Shared | Single identity/audit authority; avoid duplicate registries if both Skills installed. |
+| `schemas/skill.schema.json` | Reusable low-level tooling | Canonical Skill metadata validation. |
+| `schemas/feedback.schema.json`, `schemas/proposal.schema.json` | Feedback Flywheel / Factory-specific streams | Preserve legacy records; do not combine Factory and user-Skill business loops. |
+| `schemas/skill-handoff.schema.json` | Boundary contract | Minimal descriptive handoff only; not a shared registry or permission token. |
+| `workspace/inventory/` | Compatibility/transition | Existing discovery records; future ownership and storage resolution must be explicit. |
+| `workspace/managed/` | Existing managed-Skill data; migration TBD | Preserve snapshots/candidates/releases; do not automatically move or reset. |
+| `workspace/feedback/`, `workspace/analysis/` | Existing feedback/proposal history; migration TBD | Future Flywheel-owned business records; preserve existing history during any migration. |
+| `workspace/registry/` | Existing identity/audit records; migration TBD | Do not duplicate or relocate until data ownership and compatibility are tested. |
 | `workspace/factory/` | Factory-only | Protected Factory candidates, approvals, backups, and lifecycle records. |
 
-## 5. Design risks identified before extraction
+## 5. Design risks before extraction
 
-1. **Shared workspace ownership:** two installed Skills must resolve one canonical workspace without relying on current working directory or undocumented DSH environment variables.
-2. **Standalone packaging:** neither Skill may import a sibling package path that is absent when installed alone.
-3. **Installer compatibility:** the current installer targets one `skill-factory` directory. A two-package installer/update flow must not overwrite either package or existing workspace.
-4. **Command contracts:** existing scripts and CLI flags are user-facing compatibility surfaces. Extract shared code behind wrappers before renaming commands.
-5. **Feedback semantics:** feedback aggregation is shared evidence infrastructure; only Improver should own the semantic diagnosis and decide what to change.
-6. **Evaluation ownership:** common evaluator mechanics do not imply identical Creator and Improver acceptance suites.
-7. **Factory maintenance:** `factory-self-improvement` remains isolated from the user-facing Improver workflow.
-8. **Trigger collision:** the two Skills need explicit positive, negative, and boundary examples so a new-Skill request does not activate Improver and vice versa.
+1. **Legacy storage ownership:** current Workspace paths are centralized. This does not mean the new Skills should share a business Workspace; migration must preserve old records and define new ownership deliberately.
+2. **Independent package operation:** neither package may rely on the other's directory or undeclared sibling imports.
+3. **Feedback evidence availability:** automatic runtime observation is not established. Specify real available sources and graceful manual intake.
+4. **Root-cause attribution:** distinguish Skill defects from user input, external tools, host/model execution, and unknown causes.
+5. **Handoff integrity:** Handoff records identify an initial baseline but never replace live hash verification or user authorization.
+6. **Purpose preservation:** routine Flywheel improvements cannot materially redefine the Skill's mission.
+7. **Installer compatibility:** current installer targets one `skill-factory` directory. Do not change it until package install and upgrade semantics are tested.
+8. **Factory isolation:** Factory maintenance stays on its own protected lifecycle.
+9. **Trigger collision:** test positive, negative, and boundary examples independently for Creator and Flywheel.
 
 ## 6. Extraction order
 
-1. Freeze current behavior with existing CI and regression tests.
-2. Specify Creator and Improver entry points and trigger suites without moving shared scripts.
-3. Resolve workspace and packaging design with tests.
-4. Extract shared Python code with compatibility wrappers.
-5. Package and install each Skill independently in clean test roots.
-6. Migrate existing user data through a dry-run, hash-verified procedure.
+1. Freeze the mission boundary and Handoff contract.
+2. Specify the two independent Skill entry points and triggers.
+3. Identify which deterministic mechanisms can be reused without shared business state.
+4. Design separate data ownership and package installation/upgrade behavior.
+5. Add standalone-package and routing tests before moving scripts.
+6. Migrate legacy data only through a dry-run, hash-verified, reversible procedure.
 7. Complete Windows + DSH acceptance before production release.
