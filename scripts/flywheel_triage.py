@@ -54,10 +54,13 @@ def validate_observation(record):
         if not isinstance(record[key], str) or not record[key].strip():
             issues.append(key + " must be a non-empty string")
     for key, allowed in ENUMS.items():
-        if record[key] not in allowed:
+        if not isinstance(record[key], str) or record[key] not in allowed:
             issues.append("invalid " + key)
-    if record["source_type"] in CAPTURE_RULES and record["capture_mode"] not in CAPTURE_RULES[record["source_type"]]:
-        issues.append("capture_mode conflicts with source_type")
+    source_type = record.get("source_type")
+    capture_mode = record.get("capture_mode")
+    if isinstance(source_type, str) and source_type in CAPTURE_RULES:
+        if not isinstance(capture_mode, str) or capture_mode not in CAPTURE_RULES[source_type]:
+            issues.append("capture_mode conflicts with source_type")
     if record["redacted"] is not True:
         issues.append("redacted must be true")
     for key, limit in (("skill_name", 200), ("version_id", 200), ("run_id", 200),
@@ -77,7 +80,9 @@ def validate_observation(record):
             issues.append("invalid " + key)
             continue
         try:
-            datetime.fromisoformat(value.replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                issues.append("date-time must include a timezone: " + key)
         except ValueError:
             issues.append("invalid date-time: " + key)
     refs = record.get("evidence_references", [])
