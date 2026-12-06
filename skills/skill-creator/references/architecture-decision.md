@@ -64,3 +64,12 @@ Record:
 - known limitations and unverified runtime assumptions.
 
 Use the shared vocabulary in `references/skill-architecture-standard.md`. Do not silently skip a decision because the answer appears obvious; mark it as not applicable with a reason.
+
+
+## File-purpose and candidate isolation gate
+
+Before implementation, every planned file must have all four fields in the architecture decision record: relative path, distinct purpose, actual consumer/loader/invocation path, and validation method. A file is not justified merely because its directory is conventional or a template exists.
+
+Create a schema only when a machine-readable contract is consumed by a real validator, importer, script, or external integration. The named consumer must actually load and validate against that schema. Do not duplicate the same enum/required-field rules in a second hard-coded validator. If no actual consumer exists, do not create the schema or remove it from the proposed package.
+
+All draft files must be written under a new isolated candidate/staging directory, never directly into the final Skill destination. Do not create the destination or write even an initial SKILL.md there before explicit approval of the exact candidate hash and destination. If the target exists, stop; do not merge over or replace its contents.
