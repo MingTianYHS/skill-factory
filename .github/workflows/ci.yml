@@ -53,15 +53,15 @@ jobs:
         run: python scripts/validate_references.py --skill packages/skill-evolution
       - name: Parse Skill Handoff schema
         run: python -c "import json; from pathlib import Path; json.loads(Path('schemas/skill-handoff.schema.json').read_text(encoding='utf-8'))"
-      - name: Parse Flywheel observation schema
+      - name: Parse Evolution observation schema
         run: python -c "import json; from pathlib import Path; json.loads(Path('schemas/evolution-observation.schema.json').read_text(encoding='utf-8'))"
-      - name: Test Feedback Intake, Triage, Diagnosis, Proposal, Candidate, and Packaging
+      - name: Test Evolution Intake, Triage, Diagnosis, Proposal, Candidate, and Packaging
         env:
           PYTHONPATH: scripts
         run: python -m unittest discover -s tests -p 'test_evolution_*.py' -v
-      - name: Parse Flywheel diagnosis and proposal schemas
+      - name: Parse Evolution diagnosis and proposal schemas
         run: python -c "import json; from pathlib import Path; [json.loads(Path(p).read_text(encoding='utf-8')) for p in ['schemas/evolution-diagnosis.schema.json', 'schemas/evolution-proposal.schema.json', 'schemas/evolution-candidate.schema.json']]"
-      - name: Parse Flywheel triage schema
+      - name: Parse Evolution triage schema
         run: python -c "import json; from pathlib import Path; json.loads(Path('schemas/evolution-triage.schema.json').read_text(encoding='utf-8'))"
 
   package:
@@ -85,6 +85,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: skill-suite-${{ github.sha }}
-          path: |\n            dist/skill-creator.zip\n            dist/skill-evolution.zip\n            dist/skill-suite.zip
+          path: |
+            dist/skill-creator.zip
+            dist/skill-evolution.zip
+            dist/skill-suite.zip
           if-no-files-found: error
           retention-days: 14
