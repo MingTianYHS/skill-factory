@@ -1,6 +1,6 @@
 # Skill Creator / Skill Feedback Flywheel architecture plan
 
-**Status:** Accepted architecture direction; package specifications in progress.  
+**Status:** Accepted architecture direction; package specifications and a self-contained manual-operation package prototype implemented.  
 **Target:** Post-v2.1.0 architecture evolution on `feature/git-native-v2.1.0`.  
 **Compatibility baseline:** Existing v2.1.0 Git-Native release and repository-governance behavior remains authoritative.
 
