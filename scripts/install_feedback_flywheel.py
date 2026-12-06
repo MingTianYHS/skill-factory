@@ -18,8 +18,11 @@ def digest(path):
 
 
 def verify_package(source):
-    root = Path(source).expanduser().resolve(strict=True)
-    if has_symlink_component(root) or not root.is_dir():
+    raw_root = Path(source).expanduser()
+    if has_symlink_component(raw_root):
+        raise ValueError("Package source path contains a symlink")
+    root = raw_root.resolve(strict=True)
+    if not root.is_dir():
         raise ValueError("Package source is missing or contains a symlink")
     manifest_path = root / "PACKAGE-MANIFEST.json"
     if manifest_path.is_symlink() or not manifest_path.is_file():
@@ -27,10 +30,13 @@ def verify_package(source):
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("schema_version") != "1.0" or manifest.get("package_id") != "skill-feedback-flywheel":
         raise ValueError("Unsupported package manifest")
+    for entry in root.rglob("*"):
+        if entry.is_symlink():
+            raise ValueError(f"Package contains a symlink: {entry}")
     expected = {}
     for item in manifest.get("files", []):
         rel = item.get("path")
-        if not isinstance(rel, str) or not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
+        if not isinstance(rel, str) or not rel or "\\" in rel or ":" in rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
             raise ValueError("Invalid package manifest path")
         path = root / rel
         if has_symlink_component(path) or not path.is_file() or digest(path) != item.get("sha256"):
