@@ -127,6 +127,7 @@ class FlywheelCandidateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo, workspace, proposal_path, proposal_id, baseline, base_branch = self._create_in_place_fixture(root)
+            baseline_tree_hash = candidate.sha256_tree(repo)
             old_workspace = candidate.WORKSPACE
             candidate.WORKSPACE = workspace
             try:
