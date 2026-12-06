@@ -24,10 +24,10 @@ def main():
             parts = text.split("---", 2)
             front = parts[1] if len(parts) > 1 else ""
             for key in ("name:", "description:"):
-                if not re.search(rf"(?m)^{re.escape(key)}\\s*\\S", front):
+                if not re.search(rf"(?m)^{re.escape(key)}\s*\S", front):
                     errors.append(f"Frontmatter missing non-empty {key[:-1]}")
             if args.distributable:
-                name = re.search(r"(?m)^name:\\s*([a-z0-9-]+)\\s*$", front)
+                name = re.search(r"(?m)^name:\s*([a-z0-9-]+)\s*$", front)
                 if not name:
                     errors.append("Distributable Skill name must be lowercase kebab-case")
                 elif name.group(1) != root.name:
