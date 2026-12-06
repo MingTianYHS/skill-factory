@@ -29,3 +29,22 @@
 **Decision:** Static checks, fixture tests, human review, and live runtime tests are reported separately.  
 **Reason:** The current v1.2 fixture evaluator does not invoke a live DSH Agent.  
 **Consequence:** No generic quality score may conceal the evidence source or imply unverified runtime compatibility.
+
+
+## ADR-006 — Separate Skill creation from Skill improvement
+
+**Status:** Accepted; implementation is staged behind the v2.1.0 Git-Native foundation.
+
+**Decision:** Provide two independently invocable Skills: Skill Creator for producing new Skills from reusable needs, and Skill Improver for diagnosing and improving existing Skills. Both use one shared lifecycle implementation for discovery, snapshots, candidates, validation, approval, Git release, rollback, and audit records.
+
+**Reason:** Creation and improvement have different baselines, risks, and acceptance criteria. Creation is judged by requirement coverage and the quality of a new package. Improvement is judged by resolving a specific issue while preserving established behavior and passing regression tests.
+
+**Consequences:**
+- Creator must not overwrite an existing Skill or mutate a Skill used only as a reference.
+- Improver must establish the exact baseline, define acceptance/regression tests before editing, and prefer minimal evidence-backed changes over rewrites.
+- Factory self-improvement remains a separate privileged maintenance workflow; it is not the user-facing Skill Improver.
+- Shared lifecycle code is canonical and maintained once. Independently installable artifacts must not rely on undeclared sibling directories; packaging must include or explicitly depend on a versioned shared runtime.
+- Existing v2.1.0 Git-Native behavior and Workspace records remain compatible during migration.
+- The split is not production-complete until independent installation, migration rehearsal, Windows/Linux CI, and real Windows + DSH acceptance pass.
+
+See `docs/plans/creator-improver-separation.md` for the responsibility matrix, package proposal, migration phases, invariants, and definition of done.
