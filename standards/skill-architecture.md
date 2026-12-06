@@ -112,3 +112,20 @@ For every new Skill, and every material architectural change, record:
 - known limitations and evidence still missing.
 
 Use the same decision vocabulary in Creator and Evolution. Evolution may conclude that only one layer needs changing; it must still inspect the other relevant layers before making that decision.
+
+
+## 10. Complete file-tree inventory and responsibility
+
+For maintenance, the inspection boundary is every regular file below the Skill root, irrespective of directory name, extension, hidden status, or whether the format is familiar. Inventory binary files and unsupported encodings by path, size, kind when known, and SHA-256; do not silently omit them. Inspect every readable text file and trace actual cross-file consumers, loaders, imports, links, configuration references, template references, schema consumers, invocations, and tests.
+
+Every inventoried file must receive one explicit disposition: change, no_change, needs_evidence, out_of_scope, or protected. Layer-level conclusions do not replace file-level conclusions. Runtime, workspace, logs, caches, temporary data, secrets, credentials, and private runtime payloads are protected and must not be modified or published.
+
+## 11. File-purpose and schema-consumer rules
+
+Each planned file must have a distinct purpose, an identified consumer/loader/invocation path, and a validation method. Supporting directories are optional; never add empty or dead files for symmetry. A machine-readable schema is justified only when an actual validator, importer, script, or external consumer loads it. If a schema is retained, its consumer must validate against that schema rather than maintain a parallel hard-coded contract.
+
+For Creator, draft files stay in an isolated candidate location outside the final destination until the exact candidate manifest/hash and destination have explicit approval. Never overwrite an existing Skill.
+
+## 12. Git and ignored-file boundaries
+
+Read-only inventory and diagnosis may run against a non-Git Skill. Candidate editing/release flows that require Git must not initialize a repository unless the user explicitly authorizes that side effect. Inventory must classify Git-ignored files. Known protected runtime data remains protected and outside the candidate manifest; other ignored files require explicit user resolution. Never silently omit or force-add an ignored source-looking file. Candidate approval and publication must be reconciled against the exact complete non-protected file manifest.
