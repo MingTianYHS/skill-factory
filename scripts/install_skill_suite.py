@@ -53,20 +53,32 @@ def verify_suite(source):
     return root, creator, evolution, manifest
 
 
+def _load_evolution_verifier(evolution_package):
+    import importlib.util
+    scripts = evolution_package / "scripts"
+    installer_path = scripts / "install_skill_evolution.py"
+    if installer_path.is_symlink() or not installer_path.is_file():
+        raise ValueError("Bundled Evolution installer is missing or unsafe")
+    previous_common = sys.modules.get("common")
+    sys.path.insert(0, str(scripts))
+    try:
+        spec = importlib.util.spec_from_file_location("_suite_evolution_installer", installer_path)
+        if spec is None or spec.loader is None:
+            raise ValueError("Could not load bundled Evolution installer")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.verify_package
+    finally:
+        sys.path.pop(0)
+        if previous_common is None:
+            sys.modules.pop("common", None)
+        else:
+            sys.modules["common"] = previous_common
+
+
 def install_suite(source, skills_root):
     suite, creator, evolution, manifest = verify_suite(source)
-    # Import each package verifier from the bundled packages. Evolution's verifier
-    # imports the bundled common.py, so put only that package's scripts on sys.path.
-    evolution_scripts = str(evolution / "scripts")
-    sys.path.insert(0, evolution_scripts)
-    try:
-        from install_skill_evolution import verify_package as verify_evolution
-        verify_evolution(evolution)
-    finally:
-        if sys.path and sys.path[0] == evolution_scripts:
-            sys.path.pop(0)
-        sys.modules.pop("install_skill_evolution", None)
-        sys.modules.pop("common", None)
+    verify_evolution = _load_evolution_verifier(evolution)
     creator_scripts = creator / "scripts"
     import importlib.util
     spec = importlib.util.spec_from_file_location("creator_installer", creator_scripts / "install_skill_creator.py")
@@ -75,6 +87,7 @@ def install_suite(source, skills_root):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.verify_package(creator)
+    verify_evolution(evolution)
 
     root = Path(skills_root).expanduser().absolute()
     if any(p.is_symlink() for p in [root, *root.parents]):
@@ -89,14 +102,7 @@ def install_suite(source, skills_root):
             created.append(destination)
             shutil.copytree(source_package, destination)
         module.verify_package(destinations[0])
-        sys.path.insert(0, str(destinations[1] / "scripts"))
-        try:
-            from install_skill_evolution import verify_package as verify_installed_evolution
-            verify_installed_evolution(destinations[1])
-        finally:
-            sys.path.pop(0)
-            sys.modules.pop("install_skill_evolution", None)
-            sys.modules.pop("common", None)
+        verify_evolution(destinations[1])
     except Exception:
         for path in reversed(created):
             shutil.rmtree(path, ignore_errors=True)
