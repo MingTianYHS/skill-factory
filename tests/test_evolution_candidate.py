@@ -262,5 +262,85 @@ class FlywheelCandidateTests(unittest.TestCase):
                 candidate.WORKSPACE = old_workspace
 
 
+
+    def test_prepare_refuses_ignored_source_files_instead_of_silently_losing_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo, workspace, proposal_path, proposal_id, baseline, base_branch = self._create_in_place_fixture(root)
+            (repo / ".gitignore").write_text("*.local-only\\n", encoding="utf-8")
+            run_git(repo, ["add", ".gitignore"])
+            run_git(repo, ["commit", "-m", "add ignore rule"])
+            baseline = run_git(repo, ["rev-parse", "HEAD"]).stdout.strip()
+            proposal = json.loads(proposal_path.read_text(encoding="utf-8"))
+            proposal["baseline_hash"] = baseline
+            proposal_path.write_text(json.dumps(proposal), encoding="utf-8")
+            (repo / "notes.local-only").write_text("local source file", encoding="utf-8")
+            old_workspace = candidate.WORKSPACE
+            candidate.WORKSPACE = workspace
+            try:
+                with self.assertRaisesRegex(ValueError, "Git-ignored files"):
+                    candidate.prepare_candidate(
+                        proposal_id=proposal_id, repository=repo, skill_path=".",
+                        source_scope="user", accepted_by="test-reviewer"
+                    )
+                self.assertEqual(run_git(repo, ["branch", "--show-current"]).stdout.strip(), base_branch)
+                self.assertEqual(run_git(repo, ["rev-parse", "HEAD"]).stdout.strip(), baseline)
+            finally:
+                candidate.WORKSPACE = old_workspace
+
+    def test_protected_runtime_files_are_inventoried_but_excluded_from_candidate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo, workspace, proposal_path, proposal_id, baseline, base_branch = self._create_in_place_fixture(root)
+            (repo / ".gitignore").write_text("workspace/\\n", encoding="utf-8")
+            run_git(repo, ["add", ".gitignore"])
+            run_git(repo, ["commit", "-m", "ignore runtime workspace"])
+            baseline = run_git(repo, ["rev-parse", "HEAD"]).stdout.strip()
+            proposal = json.loads(proposal_path.read_text(encoding="utf-8"))
+            proposal["baseline_hash"] = baseline
+            proposal_path.write_text(json.dumps(proposal), encoding="utf-8")
+            runtime = repo / "workspace"
+            runtime.mkdir()
+            (runtime / "session.json").write_text('{"private": true}', encoding="utf-8")
+            old_workspace = candidate.WORKSPACE
+            candidate.WORKSPACE = workspace
+            try:
+                record = candidate.prepare_candidate(
+                    proposal_id=proposal_id, repository=repo, skill_path=".",
+                    source_scope="user", accepted_by="test-reviewer"
+                )
+                self.assertIn("workspace/session.json", record["protected_paths"])
+                self.assertFalse((Path(record["candidate_content"]) / "workspace").exists())
+                self.assertTrue((runtime / "session.json").is_file())
+                run_git(repo, ["worktree", "remove", "--force", record["candidate_worktree"]])
+                run_git(repo, ["branch", "-D", record["candidate_branch"]])
+            finally:
+                candidate.WORKSPACE = old_workspace
+
+    def test_prepare_does_not_initialize_a_non_git_source_repository(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "non-git-skill"
+            root.mkdir()
+            (root / "SKILL.md").write_text("---\\nname: demo\\ndescription: test\\n---\\n", encoding="utf-8")
+            workspace = Path(tmp) / "workspace" / "evolution"
+            proposals = workspace / "proposals"
+            proposals.mkdir(parents=True)
+            proposal_id = "FPR-111111111111"
+            (proposals / (proposal_id + ".json")).write_text(json.dumps({
+                "proposal_id": proposal_id, "skill_id": "demo", "baseline_hash": "not-a-git-commit",
+                "status": "draft", "history": []
+            }), encoding="utf-8")
+            old_workspace = candidate.WORKSPACE
+            candidate.WORKSPACE = workspace
+            try:
+                with self.assertRaises(GitError):
+                    candidate.prepare_candidate(
+                        proposal_id=proposal_id, repository=root, skill_path=".",
+                        source_scope="user", accepted_by="test-reviewer"
+                    )
+                self.assertFalse((root / ".git").exists())
+            finally:
+                candidate.WORKSPACE = old_workspace
+
 if __name__ == "__main__":
     unittest.main()
