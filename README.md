@@ -58,17 +58,17 @@ Discovery writes an inventory to `workspace/inventory/skills.json` by default. R
 
 ## Create a Skill
 
-Create a non-destructive scaffold in the user or project scope:
+Create a non-destructive **candidate scaffold** in the Skill Factory workspace:
 
 ```bash
-# User scope
+# User-scope candidate
 python scripts/create_skill.py --name "Interview Prep" --description "Prepare for structured interviews." --scope user
 
-# Project scope
+# Project-scope candidate
 python scripts/create_skill.py --name "Project Research" --description "Research this project's domain and deliverables." --scope project --project-root "C:/AI Work/职业规划"
 ```
 
-The script creates a starter folder only. AI-assisted design, content authoring, trigger examples, architecture decisions, and evaluation remain part of the creation workflow. Existing Skill folders are never overwritten.
+By default, the candidate is created under `workspace/candidates/<skill-id>/`; the command also prints the proposed user/project installation destination. It never writes to that destination. The candidate contains only the initial `SKILL.md` scaffold; optional directories and files are added only when the approved architecture plan gives them a real purpose and consumer. Complete design, file-purpose planning, validation, and explicit approval of the exact candidate before delivering it. Existing Skills and candidate folders are never overwritten.
 
 ## Import and manage an existing Skill
 
