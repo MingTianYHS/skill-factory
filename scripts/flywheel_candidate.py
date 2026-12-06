@@ -62,7 +62,7 @@ def update_proposal(proposal, path, status, actor, note):
 def load_candidate(proposal_id):
     folder = candidate_dir(proposal_id)
     path = folder / "candidate.json"
-    if has_symlink_component(path) or not path.is_file() or path.is_symlink():
+    if has_symlink_component(folder) or has_symlink_component(path) or not path.is_file() or path.is_symlink():
         raise ValueError("Flywheel candidate not found or unsafe")
     record = json.loads(path.read_text(encoding="utf-8"))
     worktree = Path(record["candidate_worktree"])
@@ -73,7 +73,15 @@ def load_candidate(proposal_id):
     if discover_repo(worktree).common_git_dir != discover_repo(repository).common_git_dir:
         raise ValueError("Candidate Worktree no longer belongs to the recorded source repository")
     relative = record.get("target_relative_path")
-    expected_content = worktree if relative == "." else worktree.joinpath(*PurePosixPath(relative).parts)
+    if relative == ".":
+        expected_content = worktree
+    else:
+        relative_path = PurePosixPath(relative) if isinstance(relative, str) else PurePosixPath("/")
+        if relative_path.is_absolute() or not relative_path.parts or any(part in {"..", ".", ".git"} for part in relative_path.parts):
+            raise ValueError("Candidate target path is not a safe repository-relative path")
+        expected_content = worktree.joinpath(*relative_path.parts)
+        if not is_within(expected_content, worktree):
+            raise ValueError("Candidate target path escapes its Worktree")
     if Path(record["candidate_content"]).resolve() != expected_content.resolve():
         raise ValueError("Candidate content path does not match its recorded Worktree scope")
     if has_symlink_component(expected_content) or not expected_content.is_dir():
@@ -120,7 +128,7 @@ def prepare_candidate(*, proposal_id, repository, skill_path, source_scope, acce
     source_hash = sha256_tree(source)
     proposal["source_tree_hash"] = source_hash
     folder = candidate_dir(proposal_id)
-    if folder.exists():
+    if has_symlink_component(folder) or folder.exists():
         raise ValueError("Candidate record already exists for this proposal")
     repo_key = hashlib.sha256(str(repo).casefold().encode("utf-8")).hexdigest()[:16]
     worktree = Path(tempfile.gettempdir()) / "skill-factory-flywheel-worktrees" / repo_key / proposal_id
