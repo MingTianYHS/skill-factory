@@ -6,66 +6,50 @@ Use only evidence that is actually available. The current implementation has **n
 
 | Source class | What can be obtained | Acquisition mode today | What it cannot establish |
 |---|---|---|---|
-| User feedback | User's expected outcome, perceived result, correction, pain point, and consent to investigate | User must report it or supply a redacted note | Objective root cause or complete execution context |
-| User-supplied run evidence | Redacted input/output excerpt, run identifier, timestamp, tool error, or reproduction steps | User must provide the artifact/context; ask only for the minimum needed | Other runs, hidden host state, or events not included in the artifact |
-| Repository/Git state | Current files, commit, diff, branch, dirty state, content hash, and history | On-demand inspection when repository access is explicitly available | Whether a particular real user run succeeded or whether users are satisfied |
-| Test/evaluation results | Trigger fixtures, behavior fixtures, regression results, validator output | Generated only when the relevant tests are deliberately run | Unrepresented real-world contexts or user sentiment |
-| Human review | Instruction clarity, safety boundaries, architecture concerns, and qualitative findings | Reviewer must inspect and record a finding | Runtime behavior not exercised by the review |
-| Runtime integration | Explicitly instrumented events exposed by a documented, authorized integration | **Not currently verified or assumed**; enable only after technical and privacy review | Anything outside the integration's documented event coverage |
+| User feedback | Expected outcome, perceived result, correction, pain point, and consent to investigate | User reports it or supplies a redacted note; Feedback Intake CLI normalizes the report | Objective root cause or complete execution context |
+| User-supplied run evidence | Redacted excerpt, run identifier, timestamp, tool error, or reproduction steps | User supplies the artifact/context; request only the minimum needed | Other runs, hidden host state, or events not included |
+| Repository/Git state | Current files, commit, diff, branch, dirty state, and history | On-demand read-only inspection with explicit access | Whether a real user run succeeded or users are satisfied |
+| Test/evaluation results | Trigger fixtures, behavior fixtures, regression results, validator output | Generated only when relevant tests are deliberately run | Unrepresented real-world contexts or user sentiment |
+| Human review | Instruction clarity, safety boundaries, architecture concerns, qualitative findings | Reviewer inspects and records a finding | Runtime behavior not exercised by review |
+| Runtime integration | Explicitly instrumented events exposed by a documented, authorized integration | **Not currently verified or assumed** | Anything outside documented event coverage |
 
-A tool-generated artifact is not the same as passive observation. Git state is inspectable on demand; tests produce evidence only when run. There is no current basis for saying the Factory automatically sees every DSH execution.
+Git inspection and test output are not passive observation. There is no basis for claiming the Factory automatically sees every DSH execution.
 
-## 2. Intake procedure
+## 2. Feedback Intake CLI
 
-1. Identify the Skill and establish that the user is authorized to request its maintenance.
-2. Ask whether the report concerns a specific run or a general usability/quality observation.
-3. Capture the user's expected behavior and the observed result in a short, redacted summary.
-4. If available, record Skill version/baseline, run ID, date/time, and a minimal reproduction or error excerpt. Do not invent missing identifiers; leave them unknown and mark the evidence incomplete.
-5. Ask for the smallest missing artifact only if it changes diagnosis. Do not request full conversations, credentials, unrelated personal data, or entire logs.
-6. Preserve the source artifact separately from the diagnosis. Record whether it is user-reported, user-supplied, test-generated, reviewer-authored, or tool-inspected.
-7. Use `schemas/flywheel-observation.schema.json` for normalized observation records. Store references to evidence artifacts rather than embedding private raw payloads.
-8. If source identity or baseline is unknown, do read-only identification first. Do not propose edits until the current source and baseline are verified.
+`scripts/flywheel_intake.py` is a **user-initiated, observation-only intake**, not a runtime hook, telemetry collector, LLM classifier, or diagnosis engine.
+
+```bash
+# Short natural-language report
+python scripts/flywheel_intake.py --report "有时会遗漏最后的检查步骤" --skill-id example-skill
+
+# Add expected/actual behavior and a reference to separately stored, redacted evidence
+python scripts/flywheel_intake.py --report "最终结果遗漏检查步骤" --skill-id example-skill --expected "完成后执行检查" --actual "没有执行检查" --evidence-ref "ticket:123"
+
+# Read report from standard input
+echo "输出不符合预期" | python scripts/flywheel_intake.py --skill-id example-skill
+```
+
+A Skill path may be supplied with `--skill-path`. It must be an existing directory inside the repository root, contain a regular `SKILL.md`, and not traverse symlinks. The CLI reads frontmatter and Git state only. A clean repository HEAD may be recorded as the inspection baseline; if the repository is dirty, the baseline hash is left null. Identity is never guessed: provide `--skill-id` or an explicit `id`/`skill_id` frontmatter field.
+
+Unknown version/run IDs remain null. Classification is a small keyword heuristic; uncertain reports remain `unclassified`. This is not root-cause analysis. The CLI stores observations in `workspace/flywheel/observations/<skill-id>.jsonl`, separate from legacy Factory `workspace/feedback/feedback.jsonl`, and does not modify Skill source.
+
+The CLI masks some credential-like assignments, bearer strings, and URL query values. This is conservative minimization, **not comprehensive privacy/DLP**. Submit only short, already-redacted summaries; never submit full conversations, secrets, credentials, or raw private logs. Evidence references point to separately stored artifacts and do not embed them.
+
+An observation is not a diagnosis, proposal, approval, or instruction to change a Skill. Evidence-incomplete observations may be recorded, but must not independently trigger a proposal.
 
 ## 3. What must be user-provided
 
-The user is the authoritative source for:
-- whether the result met their actual goal and what they expected instead
-- missing business context, constraints, preferences, or success criteria not encoded in the Skill
-- subjective friction, confusing wording, usefulness, and impact
-- consent to inspect supplied private run material and authorization to modify/publish the Skill
-- any run context or artifacts not exposed by an explicitly connected and verified integration
-
-Do not infer user satisfaction from a technically successful tool call.
+The user is authoritative for actual goals, expected behavior, subjective usefulness, missing business constraints, consent to inspect private artifacts, and authorization to modify/publish. Do not infer satisfaction from a technically successful tool call.
 
 ## 4. What tests can discover
 
-Tests can discover only behavior covered by their fixtures and assertions:
-- positive, negative, and boundary trigger behavior
-- deterministic script/validator failures
-- known workflow examples and expected output constraints
-- regressions against previously passing cases
-- safety and permission boundary violations represented in the test set
+Tests discover only behavior covered by their fixtures and assertions: trigger boundaries, deterministic script/validator failures, known workflow examples, regressions against prior passing cases, and represented safety/permission boundaries. They cannot establish all real user needs, satisfaction, unseen contexts, or causes of unobserved production failures.
 
-Tests cannot independently discover all real user needs, satisfaction, unseen contexts, or the cause of an unobserved production failure. Record test-set identity and evidence class.
+## 5. Classification and privacy
 
-## 5. What can be inspected on demand
+Keep outcome observation separate from root-cause diagnosis. A failed run may result from Skill design, user input, external tools, model/host execution, or unknown causes. Store concise summaries and stable references only. Redaction patterns are not a guarantee; never store secrets, full conversations, or unnecessary private payloads.
 
-When authorized access exists, inspect current repository state, commit/hash, diffs, release records, validation results, and existing redacted feedback/proposal records. State the inspection time and scope. Lack of access is not evidence that no changes or failures occurred.
+## 6. Minimum normalized record
 
-## 6. Classification and privacy
-
-Keep outcome observation separate from root-cause diagnosis. Classify the source and evidence completeness before assigning a cause. A failed run may result from Skill design, user input, external tools, model/host execution, or unknown causes.
-
-Store concise summaries and stable references only. Redact secrets, credentials, personal data, and unnecessary private content. Never store full conversations or raw runtime payloads in committed files. Do not enable runtime collection without an explicit integration contract, user authorization, retention policy, and security/privacy review.
-
-## 7. Minimum normalized record
-
-The observation schema captures:
-- Skill identity and optional known version/run identifiers
-- source type and acquisition mode
-- observation time and record time
-- outcome and issue category
-- concise summary, expected behavior, and actual behavior
-- evidence references, completeness, and whether the summary was redacted
-
-An observation is not a diagnosis, proposal, approval, or instruction to change the Skill. Frequency is a triage signal, not proof of causation.
+Use `schemas/flywheel-observation.schema.json` to capture Skill identity, optional known version/run identifiers, source and capture mode, timestamps, outcome/category, concise summary, expected/actual behavior, evidence references, completeness, and redaction status. An observation is not a diagnosis or change authorization. Frequency is triage evidence, not proof of causation.
