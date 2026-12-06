@@ -130,7 +130,7 @@ def file_manifest(root, *, exclude_runtime_data=True):
             prefix = sample.read(8192)
         finally:
             sample.close()
-        is_text = b"\\x00" not in prefix
+        is_text = b"\x00" not in prefix
         if is_text:
             try:
                 prefix.decode("utf-8")

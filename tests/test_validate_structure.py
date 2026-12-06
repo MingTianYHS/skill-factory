@@ -11,10 +11,10 @@ class DistributableStructureTests(unittest.TestCase):
     def make_skill(self, root, name="skill-demo", references=True):
         root.mkdir()
         (root / "SKILL.md").write_text(
-            f"---\\nname: {name}\\ndescription: Example.\\n---\\n# Example\\n", encoding="utf-8")
+            f"---\nname: {name}\ndescription: Example.\n---\n# Example\n", encoding="utf-8")
         if references:
             (root / "references").mkdir()
-            (root / "references" / "guide.md").write_text("# Guide\\n", encoding="utf-8")
+            (root / "references" / "guide.md").write_text("# Guide\n", encoding="utf-8")
 
     def run_validator(self, root):
         return subprocess.run(
