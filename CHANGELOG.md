@@ -2,30 +2,36 @@
 
 ## Unreleased
 
-- Allow Feedback Intake to inspect an external Skill only when the user explicitly supplies its allowed root, enabling the packaged Flywheel to operate on separately installed Skills.
+- Standardize Creator and Evolution package layouts around `references/`; rename Evolution CLIs, schemas, tests, and workspace namespace.
+- Add independent Creator and Evolution ZIP packages plus a combined Suite distribution and preflighted transactional installer.
+- Add explicit, copy-only, SHA-256-verified migration from legacy `workspace/flywheel/` records to `workspace/evolution/`.
+- Extend CI with distributable Skill validation and all three package builds.
 
 
-- Add self-contained Feedback Flywheel package assembly, SHA-256 manifest verification, ZIP output, and non-overwriting installer with packaging tests.
+- Allow Feedback Intake to inspect an external Skill only when the user explicitly supplies its allowed root, enabling the packaged Evolution to operate on separately installed Skills.
 
 
-- Add a Git Worktree-based Flywheel candidate lifecycle with static validation, human-supplied acceptance/regression evidence, hash-bound approval, Git-native release, and guarded rollback.
+- Add self-contained Skill Evolution package assembly, SHA-256 manifest verification, ZIP output, and non-overwriting installer with packaging tests.
 
 
-- Add human-reviewed Flywheel diagnosis and gated, bounded improvement proposal CLIs with dedicated schemas and tests.
+- Add a Git Worktree-based Evolution candidate lifecycle with static validation, human-supplied acceptance/regression evidence, hash-bound approval, Git-native release, and guarded rollback.
+
+
+- Add human-reviewed Evolution diagnosis and gated, bounded improvement proposal CLIs with dedicated schemas and tests.
 
 
 - Add deterministic Evidence Triage with observation-contract checks, evidence completeness decisions, and a hard gate preventing triage from authorizing proposals.
 - Add a dedicated triage schema, CLI workflow, tests, and CI coverage.
 
-- Add a user-initiated, observation-only Feedback Intake CLI with bounded Skill path inspection, conservative redaction, optional context, and Flywheel-specific JSONL storage.
+- Add a user-initiated, observation-only Feedback Intake CLI with bounded Skill path inspection, conservative redaction, optional context, and Evolution-specific JSONL storage.
 - Add intake contract tests and document that heuristic classification is not root-cause diagnosis.
 
 
 ## 2.1.0 — Git-Native lifecycle (in development)
 
-- Added a privacy-minimized Flywheel observation schema and explicit evidence-source contract; passive DSH runtime telemetry remains unverified and is not assumed.
+- Added a privacy-minimized Evolution observation schema and explicit evidence-source contract; passive DSH runtime telemetry remains unverified and is not assumed.
 
-- Added independent Skill Creator and Skill Feedback Flywheel package specifications with a finite creation-to-handoff boundary and ongoing evidence-driven evolution loop.
+- Added independent Skill Creator and Skill Evolution package specifications with a finite creation-to-handoff boundary and ongoing evidence-driven evolution loop.
 - Added a minimal Skill Handoff JSON Schema; automatic telemetry, standalone packaging, and full lifecycle extraction remain unimplemented.
 - Kept Factory self-maintenance separate and converted the legacy feedback-maintain workflow into a compatibility router.
 
@@ -47,7 +53,7 @@
 - Archived the completed v2.0.0 planning documents and build verification record under `docs/archive/v2.0.0/`.
 - Initialized local Git version management for the package source.
 
-## 2.0.0 — Functional lifecycle and dual feedback flywheels
+## 2.0.0 — Functional lifecycle and dual feedback evolution loops
 
 - Added Skill scaffold creation for user/project `.agents/skills` roots.
 - Added Feedback v2 records with separate managed-Skill and Factory subjects.
