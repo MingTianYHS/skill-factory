@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add a Git Worktree-based Flywheel candidate lifecycle with static validation, human-supplied acceptance/regression evidence, hash-bound approval, Git-native release, and guarded rollback.
+
+
 - Add human-reviewed Flywheel diagnosis and gated, bounded improvement proposal CLIs with dedicated schemas and tests.
 
 
