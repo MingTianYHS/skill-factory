@@ -28,7 +28,7 @@ def main():
         errors.append("Missing top-level SKILL.md")
     else:
         text = main_file.read_text(encoding="utf-8", errors="replace")
-        if not text.startswith("---\n") and not text.startswith("---\\r\n"):
+        if not text.startswith("---\n") and not text.startswith("---\r\n"):
             errors.append("SKILL.md must begin with YAML frontmatter")
         else:
             parts = text.split("---", 2)
